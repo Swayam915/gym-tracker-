@@ -1,0 +1,149 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"]
+}
+
+// Supabase Postgres. DATABASE_URL = pooled connection (used by the app),
+// DIRECT_URL = direct connection (used by Prisma migrations / db push).
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  tokenVersion Int      @default(0)
+  weightUnit   String   @default("kg") // "kg" | "lb" – display label only; values are stored as entered
+  createdAt    DateTime @default(now())
+
+  exercises Exercise[]
+  workouts  Workout[]
+  weights   BodyWeightEntry[]
+  routines  Routine[]
+}
+
+// userId = null  → built-in library exercise shared by everyone (read-only)
+// userId = <id>  → user-created custom exercise
+model Exercise {
+  id               String   @id @default(cuid())
+  userId           String?
+  name             String
+  primaryMuscle    String
+  secondaryMuscles String   @default("") // CSV
+  equipment        String
+  instructions     String?
+  createdAt        DateTime @default(now())
+
+  user      User?                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logged    WorkoutExercise[]
+  templated RoutineDayExercise[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Workout {
+  id           String   @id @default(cuid())
+  userId       String
+  date         DateTime // stored at UTC midnight of the calendar day
+  name         String?
+  muscleGroups String   @default("") // CSV
+  durationMin  Int?
+  notes        String?
+  sourceDayId  String? // routine day this workout was started from (informational)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercises WorkoutExercise[]
+
+  @@index([userId, date])
+}
+
+model WorkoutExercise {
+  id         String  @id @default(cuid())
+  workoutId  String
+  exerciseId String
+  position   Int
+  notes      String?
+
+  workout  Workout       @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exercise Exercise      @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  sets     ExerciseSet[]
+
+  @@index([workoutId])
+  @@index([exerciseId])
+}
+
+model ExerciseSet {
+  id                String  @id @default(cuid())
+  workoutExerciseId String
+  setNumber         Int
+  weight            Float
+  reps              Int
+  rpe               Float?
+  notes             String?
+
+  workoutExercise WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
+
+  @@index([workoutExerciseId])
+}
+
+model BodyWeightEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  weight    Float
+  note      String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model Routine {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  type      String // PPL | BRO_SPLIT | CUSTOM
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  days RoutineDay[]
+
+  @@index([userId])
+}
+
+model RoutineDay {
+  id           String @id @default(cuid())
+  routineId    String
+  name         String
+  muscleGroups String @default("") // CSV
+  position     Int
+
+  routine   Routine              @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  exercises RoutineDayExercise[]
+
+  @@index([routineId])
+}
+
+model RoutineDayExercise {
+  id           String @id @default(cuid())
+  routineDayId String
+  exerciseId   String
+  position     Int
+  targetSets   Int    @default(3)
+  targetReps   String @default("8-12")
+  targetWeight Float?
+
+  routineDay RoutineDay @relation(fields: [routineDayId], references: [id], onDelete: Cascade)
+  exercise   Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  @@index([routineDayId])
+}
