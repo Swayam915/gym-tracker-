@@ -5,10 +5,18 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid date");
 const muscle = z.enum(MUSCLE_GROUPS);
 const optText = (max: number) => z.string().trim().max(max, `Keep this under ${max} characters`).optional().default("");
 
+const utf8ByteLimit = (maxBytes: number) => (val: string) => new TextEncoder().encode(val).length <= maxBytes;
+
+export const idSchema = z.string().trim().min(1, "Missing item id");
+
 export const signupSchema = z.object({
   name: z.string().trim().min(1, "Enter your name").max(60),
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters").max(128),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(72, "Password must be 72 characters or fewer")
+    .refine(utf8ByteLimit(72), "Password must be 72 bytes or fewer"),
 });
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
@@ -87,5 +95,9 @@ export const profileSchema = z.object({
 });
 export const passwordSchema = z.object({
   current: z.string().min(1, "Enter your current password"),
-  next: z.string().min(8, "New password must be at least 8 characters").max(128),
+  next: z
+    .string()
+    .min(8, "New password must be at least 8 characters")
+    .max(72, "Password must be 72 characters or fewer")
+    .refine(utf8ByteLimit(72), "Password must be 72 bytes or fewer"),
 });

@@ -9,7 +9,12 @@ export class WorkoutService {
   private async parse(userId: string, raw: unknown) {
     const input = workoutSchema.parse(raw);
     const ids = [...new Set(input.exercises.map((e) => e.exerciseId))];
-    if ((await this.exercises.accessibleIds(userId, ids)).size !== ids.length) throw new AppError("One of the exercises is no longer available", "FORBIDDEN");
+    const [accessible, dayOk] = await Promise.all([
+      this.exercises.accessibleIds(userId, ids),
+      input.sourceDayId ? this.workouts.dayOwned(userId, input.sourceDayId) : Promise.resolve(true),
+    ]);
+    if (accessible.size !== ids.length) throw new AppError("One of the exercises is no longer available", "FORBIDDEN");
+    if (!dayOk) throw new AppError("Routine day not found", "FORBIDDEN");
     return input;
   }
   async create(userId: string, raw: unknown) { return this.workouts.create(userId, await this.parse(userId, raw)); }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { signToken, verifyToken } from "../../lib/auth/token";
 import { checkRateLimit, resetRateLimitStore } from "../../lib/auth/rate-limit";
 import { AppError } from "../../lib/errors";
-import { signupSchema, weightSchema, workoutSchema } from "../../lib/validation/schemas";
+import { idSchema, passwordSchema, signupSchema, weightSchema, workoutSchema } from "../../lib/validation/schemas";
 import { UserService } from "../services/user.service";
 import { WorkoutService } from "../services/workout.service";
 import type { IUserRepository, SafeUser } from "../repositories/user.repository";
@@ -89,6 +89,7 @@ test("WorkoutService enforces userId scoping (IDOR returns NOT_FOUND)", async ()
     async listAnalytics() { return []; },
     async listDates() { return []; },
     async listPersonalRecords() { return []; },
+    async dayOwned(userId, dayId) { return userId === "userA" && dayId === "dayA"; },
     async get(userId, id) {
       const w = owned.get(id);
       return w && w.userId === userId ? w : null;
@@ -121,8 +122,39 @@ test("WorkoutService enforces userId scoping (IDOR returns NOT_FOUND)", async ()
   );
 });
 
-test("Validation schemas reject invalid inputs", () => {
+test("WorkoutService rejects foreign sourceDayId with FORBIDDEN", async () => {
+  const workoutRepo: IWorkoutRepository = {
+    async list() { return []; },
+    async count() { return 0; },
+    async listAll() { return []; },
+    async listAnalytics() { return []; },
+    async listDates() { return []; },
+    async listPersonalRecords() { return []; },
+    async dayOwned(userId, dayId) { return userId === "userA" && dayId === "dayA"; },
+    async get() { return null; },
+    async create() { throw new Error("unused"); },
+    async update() { return null; },
+    async delete() { return false; },
+  };
+  const svc = new WorkoutService(workoutRepo, { async accessibleIds(_u, ids) { return new Set(ids); } });
+  await assert.rejects(
+    () => svc.create("userB", {
+      date: "2026-12-01",
+      name: "Push",
+      muscleGroups: ["Chest"],
+      sourceDayId: "dayA",
+      exercises: [{ exerciseId: "ex1", sets: [{ weight: 50, reps: 10 }] }],
+    }),
+    (err: unknown) => err instanceof AppError && err.code === "FORBIDDEN",
+  );
+});
+
+test("Validation schemas reject invalid inputs and enforce 72-byte password cap", () => {
   assert.equal(signupSchema.safeParse({ name: "A", email: "bad-email", password: "123" }).success, false);
+  assert.equal(signupSchema.safeParse({ name: "A", email: "a@b.com", password: "a".repeat(73) }).success, false);
+  assert.equal(passwordSchema.safeParse({ current: "oldpass12", next: "🔒".repeat(19) }).success, false); // 76 UTF-8 bytes
+  assert.equal(idSchema.safeParse(null).success, false);
+  assert.equal(idSchema.safeParse("   ").success, false);
   assert.equal(weightSchema.safeParse({ date: "2026-12-01", weight: -5 }).success, false);
   assert.equal(workoutSchema.safeParse({ date: "not-a-date", muscleGroups: [], exercises: [] }).success, false);
 });

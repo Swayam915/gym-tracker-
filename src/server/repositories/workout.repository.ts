@@ -50,6 +50,7 @@ export interface IWorkoutRepository {
   listAnalytics(userId: string, range?: { from?: Date; to?: Date }): Promise<WorkoutAnalyticsRow[]>;
   listDates(userId: string): Promise<{ date: Date }[]>;
   listPersonalRecords(userId: string): Promise<WorkoutPrRow[]>;
+  dayOwned(userId: string, dayId: string): Promise<boolean>;
   get(userId: string, id: string): Promise<WorkoutWithDetails | null>;
   create(userId: string, d: WorkoutInput): Promise<WorkoutWithDetails>;
   update(userId: string, id: string, d: WorkoutInput): Promise<WorkoutWithDetails | null>;
@@ -92,6 +93,10 @@ export class PrismaWorkoutRepository implements IWorkoutRepository {
   }
   listPersonalRecords(userId: string) {
     return this.db.workout.findMany({ relationLoadStrategy: "join", where: { userId }, orderBy: { date: "asc" }, select: prSelect });
+  }
+  async dayOwned(userId: string, dayId: string) {
+    const day = await this.db.routineDay.findFirst({ where: { id: dayId, routine: { userId } }, select: { id: true } });
+    return Boolean(day);
   }
   get(userId: string, id: string) { return this.db.workout.findFirst({ relationLoadStrategy: "join", where: { id, userId }, include }); }
   create(userId: string, d: WorkoutInput) { return this.db.workout.create({ data: { ...data(d), userId }, include }); }

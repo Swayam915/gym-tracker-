@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BarChart3, BookOpen, CalendarRange, Dumbbell, LayoutDashboard, LogOut, MoreHorizontal, Plus, Scale, Settings } from "lucide-react";
+import { ThemeToggle } from "./ThemeProvider";
 
 const ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -56,6 +57,9 @@ export function MobileNav({ logout }: { logout: () => Promise<void> }) {
             {ITEMS.filter((i) => ["/routines", "/exercises", "/analytics", "/settings"].includes(i.href)).map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} className="flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm hover:bg-white/5"><Icon className="h-5 w-5 text-zinc-400" aria-hidden /> {label}</Link>
             ))}
+            <div className="my-1 border-t border-white/10 pt-1">
+              <ThemeToggle className="w-full justify-start" />
+            </div>
             <form action={logout}><button className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-sm text-red-300 hover:bg-white/5"><LogOut className="h-5 w-5" aria-hidden /> Log out</button></form>
           </div>
         </details>

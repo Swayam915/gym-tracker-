@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { run } from "@/lib/errors";
 import { requireUser } from "@/lib/auth/session";
+import { idSchema } from "@/lib/validation/schemas";
 import { exercises } from "../container";
 
 export async function createExercise(fd: FormData) {
@@ -19,7 +20,7 @@ export async function createExercise(fd: FormData) {
 }
 export async function deleteExercise(fd: FormData) {
   const user = await requireUser();
-  const res = await run(() => exercises.delete(user.id, String(fd.get("id"))), "Exercise deleted");
+  const res = await run(() => exercises.delete(user.id, idSchema.parse(fd.get("id"))), "Exercise deleted");
   if (res.ok) {
     revalidatePath("/exercises");
     revalidatePath("/workouts/new");
