@@ -115,6 +115,17 @@ const PR_CARDS = [
   },
 ] as const;
 
+const RING_EXERCISES: readonly [string, string, string][] = [
+  ["Chest", "Barbell Bench Press", "Barbell"],
+  ["Legs", "Back Squat", "Barbell"],
+  ["Back", "Deadlift", "Barbell"],
+  ["Shoulders", "Overhead Press", "Barbell"],
+  ["Back", "Pull-Up", "Bodyweight"],
+  ["Arms", "Barbell Curl", "Barbell"],
+  ["Glutes", "Hip Thrust", "Barbell"],
+  ["Abs", "Hanging Leg Raise", "Bodyweight"],
+];
+
 const HEATMAP_ON: boolean[] = (() => {
   let seed = 7;
   const out: boolean[] = [];
@@ -143,6 +154,8 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
   const bbsRef = useRef<HTMLDivElement>(null);
   const twRef = useRef<HTMLDivElement>(null);
   const twrRef = useRef<HTMLDivElement>(null);
+  const rgwRef = useRef<HTMLDivElement>(null);
+  const rgRef = useRef<HTMLDivElement>(null);
   const statsRef = useRef<HTMLElement>(null);
   const lineRef = useRef<SVGPathElement>(null);
   const hmRef = useRef<HTMLDivElement>(null);
@@ -805,6 +818,96 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
     };
   }, []);
 
+  // 3D rotating exercise ring (auto-spin + drag inertia)
+  useEffect(() => {
+    const host = rgwRef.current;
+    const ring = rgRef.current;
+    if (!host || !ring) return;
+
+    const rm = window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+    let rr = 0;
+    let vrr = 0;
+    let dragging = false;
+    let lx = 0;
+    let visible = false;
+    let last = 0;
+    let raf = 0;
+
+    const cards = Array.from(ring.querySelectorAll<HTMLElement>(".rcd"));
+    const updateCardVisibility = () => {
+      for (let i = 0; i < cards.length; i++) {
+        const deg = ((rr + i * 45) * Math.PI) / 180;
+        const front = Math.cos(deg) > 0.15;
+        cards[i].style.display = front ? "flex" : "none";
+      }
+    };
+    updateCardVisibility();
+
+    const onDown = (e: PointerEvent) => {
+      dragging = true;
+      lx = e.clientX;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!dragging) return;
+      const dx = e.clientX - lx;
+      lx = e.clientX;
+      rr += dx * 0.4;
+      vrr = dx * 0.4 * 50;
+      ring.style.setProperty("--rr", `${rr}deg`);
+      updateCardVisibility();
+    };
+    const onUp = () => {
+      dragging = false;
+    };
+
+    const tick = (t: number) => {
+      if (!visible) return;
+      const dt = Math.min(0.05, (t - last) / 1000 || 0.016);
+      last = t;
+      if (!dragging) {
+        rr += (vrr + (rm ? 0 : -14)) * dt;
+        vrr *= Math.pow(0.05, dt);
+        ring.style.setProperty("--rr", `${rr}deg`);
+        updateCardVisibility();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        visible = Boolean(entries[0]?.isIntersecting);
+        if (visible) {
+          last = performance.now();
+          raf = requestAnimationFrame(tick);
+        } else {
+          cancelAnimationFrame(raf);
+        }
+      },
+      { rootMargin: "120px" },
+    );
+    obs.observe(host);
+
+    const onLeave = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") onUp();
+    };
+
+    host.addEventListener("pointerdown", onDown);
+    host.addEventListener("pointermove", onMove);
+    host.addEventListener("pointerup", onUp);
+    host.addEventListener("pointercancel", onUp);
+    host.addEventListener("pointerleave", onLeave);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      obs.disconnect();
+      host.removeEventListener("pointerdown", onDown);
+      host.removeEventListener("pointermove", onMove);
+      host.removeEventListener("pointerup", onUp);
+      host.removeEventListener("pointercancel", onUp);
+      host.removeEventListener("pointerleave", onLeave);
+    };
+  }, []);
+
   const addSet = () => {
     setSets((prev) => {
       if (prev.length >= 8) return prev;
@@ -862,6 +965,7 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
             <a href="#load">Load the bar</a>
             <a href="#drop">Drop plates</a>
             <a href="#how">How it works</a>
+            <a href="#lib">Library</a>
             <a href="#routines">Routines</a>
             <a href="#faq">FAQ</a>
           </div>
@@ -1261,6 +1365,27 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
               <p className="free" style={{ margin: 0 }}>
                 Drag to rotate · tilt your phone to look around
               </p>
+            </div>
+          </section>
+
+          <section className="sec" id="lib" style={{ paddingBottom: 20 }}>
+            <div className="rv">
+              <div className="D eyb">Exercise library</div>
+              <h2 className="D sh">
+                48 lifts. <em>One ring.</em>
+              </h2>
+              <p className="sub">Search the full library inside the app, or add your own. Drag to spin the ring.</p>
+            </div>
+            <div className="rgw rv" ref={rgwRef}>
+              <div className="il-ring" ref={rgRef} aria-label="Rotating ring of exercises">
+                {RING_EXERCISES.map(([muscle, name, equipment], i) => (
+                  <div key={name} className="rcd" style={{ "--i": i } as React.CSSProperties}>
+                    <small className="D">{muscle}</small>
+                    <h3 className="D">{name}</h3>
+                    <span>{equipment}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </section>
 
