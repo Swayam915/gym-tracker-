@@ -6,9 +6,10 @@ const select = { id: true, email: true, name: true, weightUnit: true } as const;
 
 export interface IUserRepository {
   findById(id: string): Promise<(SafeUser & { tokenVersion: number }) | null>;
-  findAuthByEmail(email: string): Promise<(SafeUser & { passwordHash: string; tokenVersion: number }) | null>;
+  findAuthByEmail(email: string): Promise<(SafeUser & { passwordHash: string | null; tokenVersion: number }) | null>;
   findHash(id: string): Promise<string | null>;
   create(d: { email: string; name: string; passwordHash: string }): Promise<SafeUser & { tokenVersion: number }>;
+  upsertGoogleUser(d: { googleId: string; email: string; name: string }): Promise<{ user: SafeUser & { tokenVersion: number }; isNew: boolean }>;
   update(id: string, d: { name: string; weightUnit: string }): Promise<SafeUser>;
   setPassword(id: string, hash: string): Promise<void>;
 }
@@ -24,6 +25,34 @@ export class PrismaUserRepository implements IUserRepository {
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
         throw new AppError("An account with this email already exists", "CONFLICT");
+      }
+      throw e;
+    }
+  }
+  async upsertGoogleUser(d: { googleId: string; email: string; name: string }) {
+    const byGoogle = await this.db.user.findUnique({ where: { googleId: d.googleId }, select: { ...select, tokenVersion: true } });
+    if (byGoogle) return { user: byGoogle, isNew: false };
+
+    const byEmail = await this.db.user.findUnique({ where: { email: d.email }, select: { ...select, tokenVersion: true } });
+    if (byEmail) {
+      const updated = await this.db.user.update({
+        where: { id: byEmail.id },
+        data: { googleId: d.googleId },
+        select: { ...select, tokenVersion: true },
+      });
+      return { user: updated, isNew: false };
+    }
+
+    try {
+      const created = await this.db.user.create({
+        data: { email: d.email, name: d.name, googleId: d.googleId },
+        select: { ...select, tokenVersion: true },
+      });
+      return { user: created, isNew: true };
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+        const existing = await this.db.user.findUnique({ where: { googleId: d.googleId }, select: { ...select, tokenVersion: true } });
+        if (existing) return { user: existing, isNew: false };
       }
       throw e;
     }

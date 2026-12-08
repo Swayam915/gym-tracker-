@@ -15,7 +15,8 @@ model User {
   id           String   @id @default(cuid())
   email        String   @unique
   name         String
-  passwordHash String
+  passwordHash String?
+  googleId     String?  @unique
   tokenVersion Int      @default(0)
   weightUnit   String   @default("kg") // "kg" | "lb" – display label only; values are stored as entered
   createdAt    DateTime @default(now())

@@ -34,7 +34,7 @@ test("checkRateLimit enforces max attempts within window and resets after window
 });
 
 test("UserService.signup surfaces CONFLICT on duplicate email and increments tokenVersion on password change", async () => {
-  const usersMap = new Map<string, SafeUser & { passwordHash: string; tokenVersion: number }>();
+  const usersMap = new Map<string, SafeUser & { passwordHash: string | null; googleId?: string; tokenVersion: number }>();
   const repo: IUserRepository = {
     async findById(id) {
       return [...usersMap.values()].find((u) => u.id === id) ?? null;
@@ -51,6 +51,18 @@ test("UserService.signup surfaces CONFLICT on duplicate email and increments tok
       usersMap.set(d.email, user);
       return user;
     },
+    async upsertGoogleUser(d) {
+      const byG = [...usersMap.values()].find((u) => u.googleId === d.googleId);
+      if (byG) return { user: byG, isNew: false };
+      const byE = usersMap.get(d.email);
+      if (byE) {
+        byE.googleId = d.googleId;
+        return { user: byE, isNew: false };
+      }
+      const user = { id: `g_${usersMap.size + 1}`, email: d.email, name: d.name, weightUnit: "kg", passwordHash: null, googleId: d.googleId, tokenVersion: 0 };
+      usersMap.set(d.email, user);
+      return { user, isNew: true };
+    },
     async update(id, d) {
       const u = [...usersMap.values()].find((x) => x.id === id)!;
       Object.assign(u, d);
@@ -63,13 +75,29 @@ test("UserService.signup surfaces CONFLICT on duplicate email and increments tok
     },
   };
 
-  const service = new UserService(repo, async () => {});
+  let starterCalls = 0;
+  const service = new UserService(repo, async () => { starterCalls += 1; });
   const created = await service.signup({ name: "Alex", email: "alex@example.com", password: "password123" });
   assert.equal(created.tokenVersion, 0);
+  assert.equal(starterCalls, 1);
 
   await assert.rejects(
     () => service.signup({ name: "Alex2", email: "alex@example.com", password: "password123" }),
     (err: unknown) => err instanceof AppError && err.code === "CONFLICT",
+  );
+
+  // Google-only user triggers starter routines once and blocks password login cleanly
+  const g1 = await service.loginWithGoogle({ googleId: "sub_999", email: "google@example.com", name: "Sam" });
+  assert.equal(g1.isNew, true);
+  assert.equal(starterCalls, 2);
+
+  const g2 = await service.loginWithGoogle({ googleId: "sub_999", email: "google@example.com", name: "Sam" });
+  assert.equal(g2.isNew, false);
+  assert.equal(starterCalls, 2);
+
+  await assert.rejects(
+    () => service.login({ email: "google@example.com", password: "anypassword" }),
+    (err: unknown) => err instanceof AppError && err.code === "UNAUTHORIZED",
   );
 
   await service.changePassword(created.id, { current: "password123", next: "newpassword123" });

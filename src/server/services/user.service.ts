@@ -24,8 +24,17 @@ export class UserService {
     const found = await this.users.findAuthByEmail(d.email);
     dummyHash ??= await bcrypt.hash("timing-equaliser", COST);
     const ok = await bcrypt.compare(d.password, found?.passwordHash ?? dummyHash);
+    if (found && !found.passwordHash) {
+      throw new AppError("This account uses Google sign-in. Click Continue with Google.", "UNAUTHORIZED");
+    }
     if (!found || !ok) throw new AppError("Incorrect email or password", "UNAUTHORIZED");
     return { id: found.id, email: found.email, name: found.name, weightUnit: found.weightUnit, tokenVersion: found.tokenVersion };
+  }
+
+  async loginWithGoogle(d: { googleId: string; email: string; name: string }) {
+    const { user, isNew } = await this.users.upsertGoogleUser(d);
+    if (isNew) await this.onSignup(user.id);
+    return { user, isNew };
   }
 
   updateProfile(userId: string, raw: unknown) { return this.users.update(userId, profileSchema.parse(raw)); }
@@ -33,7 +42,8 @@ export class UserService {
   async changePassword(userId: string, raw: unknown) {
     const d = passwordSchema.parse(raw);
     const hash = await this.users.findHash(userId);
-    if (!hash || !(await bcrypt.compare(d.current, hash))) throw new AppError("Current password is incorrect", "UNAUTHORIZED");
+    if (!hash) throw new AppError("Google sign-in accounts don't have a password.", "VALIDATION");
+    if (!(await bcrypt.compare(d.current, hash))) throw new AppError("Current password is incorrect", "UNAUTHORIZED");
     await this.users.setPassword(userId, await bcrypt.hash(d.next, COST));
   }
 }
