@@ -1064,14 +1064,22 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
               </h2>
               <p className="sub">Every best set, auto-detected and kept for you. Flip a card to see how far it has come.</p>
             </div>
-            <div className="wall">
+            <div className="wall rv">
               {PR_CARDS.map((card) => (
-                <button
+                <div
                   key={card.id}
-                  type="button"
-                  className={`fc rv${flipped[card.id] ? " flip" : ""}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={!!flipped[card.id]}
+                  className={`fc${flipped[card.id] ? " flip" : ""}`}
                   aria-label={card.label}
                   onClick={() => setFlipped((f) => ({ ...f, [card.id]: !f[card.id] }))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setFlipped((f) => ({ ...f, [card.id]: !f[card.id] }));
+                    }
+                  }}
                 >
                   <div className="fi">
                     <div className="ff">
@@ -1096,7 +1104,7 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
                       <p>{card.est}</p>
                     </div>
                   </div>
-                </button>
+                </div>
               ))}
             </div>
           </section>
