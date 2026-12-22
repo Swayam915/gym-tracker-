@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, BookOpen, CalendarRange, Dumbbell, LayoutDashboard, LogOut, MoreHorizontal, Plus, Scale, Settings } from "lucide-react";
+import { BarChart3, BookOpen, CalendarRange, Dumbbell, LayoutDashboard, LogOut, MoreHorizontal, PlayCircle, Plus, Scale, Settings } from "lucide-react";
 import { ThemeToggle } from "./ThemeProvider";
 
 const ITEMS = [
@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/weight", label: "Body weight", icon: Scale },
   { href: "/routines", label: "Routines", icon: CalendarRange },
   { href: "/exercises", label: "Exercises", icon: BookOpen },
+  { href: "/correct-form", label: "Correct Form", icon: PlayCircle },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -54,7 +55,7 @@ export function MobileNav({ logout }: { logout: () => Promise<void> }) {
             <MoreHorizontal className="h-5 w-5" aria-hidden /> More
           </summary>
           <div className="absolute bottom-16 right-2 w-52 rounded-2xl border border-white/10 bg-ink-800 p-2 shadow-xl">
-            {ITEMS.filter((i) => ["/routines", "/exercises", "/analytics", "/settings"].includes(i.href)).map(({ href, label, icon: Icon }) => (
+            {ITEMS.filter((i) => ["/routines", "/exercises", "/correct-form", "/analytics", "/settings"].includes(i.href)).map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} className="flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm hover:bg-white/5"><Icon className="h-5 w-5 text-zinc-400" aria-hidden /> {label}</Link>
             ))}
             <div className="my-1 border-t border-white/10 pt-1">

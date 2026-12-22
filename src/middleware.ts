@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifyToken } from "@/lib/auth/token";
 
-const PROTECTED = ["/dashboard", "/workouts", "/weight", "/routines", "/exercises", "/analytics", "/settings"];
+const PROTECTED = ["/dashboard", "/workouts", "/weight", "/routines", "/exercises", "/correct-form", "/analytics", "/settings"];
 const AUTH_PAGES = ["/login", "/signup"];
 const PUBLIC = ["/", "/login", "/signup"]; // Landing page is public
 
