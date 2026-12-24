@@ -6,8 +6,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     await db.$queryRaw`SELECT 1`;
-    return NextResponse.json({ status: "ok", db: "ok" }, { status: 200 });
+    return NextResponse.json({ status: "ok", db: "ok" }, { status: 200, headers: { "Cache-Control": "no-store" } });
   } catch {
-    return NextResponse.json({ status: "degraded", db: "unavailable" }, { status: 503 });
+    return NextResponse.json({ status: "degraded", db: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

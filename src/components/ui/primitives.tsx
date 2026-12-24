@@ -47,21 +47,4 @@ export function BarList({ items, unit = "" }: { items: { label: string; value: n
   );
 }
 
-export function Heatmap({ counts, weeks = 18, today }: { counts: Record<string, number>; weeks?: number; today: Date }) {
-  const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - ((today.getUTCDay() + 6) % 7) - (weeks - 1) * 7));
-  const cells = Array.from({ length: weeks * 7 }, (_, i) => {
-    const d = new Date(start.getTime() + i * 86_400_000);
-    return { key: d.toISOString().slice(0, 10), future: d > today };
-  });
-  const shade = ["bg-white/5", "bg-brass-400/40", "bg-brass-400/70", "bg-brass-400"];
-  return (
-    <div className="overflow-x-auto" role="img" aria-label="Workout calendar for the last 18 weeks">
-      <div className="grid w-max grid-flow-col grid-rows-7 gap-1">
-        {cells.map((c) => (
-          <div key={c.key} title={`${c.key}: ${counts[c.key] ?? 0} workout(s)`}
-            className={`h-4 w-4 rounded-[4px] ${c.future ? "opacity-0" : shade[Math.min(3, counts[c.key] ?? 0)]}`} />
-        ))}
-      </div>
-    </div>
-  );
-}
+

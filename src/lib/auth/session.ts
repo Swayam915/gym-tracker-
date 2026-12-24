@@ -1,18 +1,29 @@
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { shouldUseSecureCookie } from "./cookie";
 import { SESSION_COOKIE, SESSION_DAYS, signToken, verifyToken } from "./token";
 import { users } from "@/server/container";
 
 export async function createSession(userId: string, tokenVersion = 0) {
-  const cookieStore = await cookies();
+  const [cookieStore, hdrs] = await Promise.all([cookies(), headers()]);
   cookieStore.set(SESSION_COOKIE, await signToken(userId, tokenVersion), {
-    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_DAYS * 86_400,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: shouldUseSecureCookie(hdrs),
+    path: "/",
+    maxAge: SESSION_DAYS * 86_400,
   });
 }
 export const destroySession = async () => {
-  const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE);
+  const [cookieStore, hdrs] = await Promise.all([cookies(), headers()]);
+  cookieStore.set(SESSION_COOKIE, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: shouldUseSecureCookie(hdrs),
+    path: "/",
+    maxAge: 0,
+  });
 };
 
 export const getCurrentUser = cache(async () => {

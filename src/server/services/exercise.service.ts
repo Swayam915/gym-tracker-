@@ -1,4 +1,4 @@
-import { exerciseSchema } from "@/lib/validation/schemas";
+import { exerciseSchema, idSchema } from "@/lib/validation/schemas";
 import { STARTER_EXERCISES } from "@/lib/data/starter-exercises";
 import type { IExerciseRepository } from "../repositories/exercise.repository";
 
@@ -13,7 +13,7 @@ export class ExerciseService {
     );
   }
   create(userId: string, raw: unknown) { return this.repo.create(userId, exerciseSchema.parse(raw)); }
-  delete(userId: string, id: string) { return this.repo.deleteOwned(userId, id); }
+  delete(userId: string, id: string) { return this.repo.deleteOwned(userId, idSchema.parse(id)); }
   accessibleIds(userId: string, ids: string[]) { return this.repo.accessibleIds(userId, ids); }
 
   /** Idempotent: inserts any missing built-in exercises. */

@@ -1,21 +1,10 @@
-import { Barlow_Condensed, Big_Shoulders } from "next/font/google";
 import { LoginSheet } from "@/components/auth/LoginSheet";
-
-const bigShoulders = Big_Shoulders({
-  subsets: ["latin"],
-  weight: ["600", "800"],
-  variable: "--font-big-shoulders",
-});
-
-const barlow = Barlow_Condensed({
-  subsets: ["latin"],
-  weight: ["600", "800"],
-  variable: "--font-barlow",
-});
+import { DISPLAY_FONT_CLASS } from "@/lib/fonts";
+import { sanitizeLoginError } from "@/lib/messages";
 
 export const metadata = { title: "Log in" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   const { err } = await searchParams;
-  return <LoginSheet fontClass={`${bigShoulders.variable} ${barlow.variable}`} initialError={err} />;
+  return <LoginSheet fontClass={DISPLAY_FONT_CLASS} initialError={sanitizeLoginError(err)} />;
 }

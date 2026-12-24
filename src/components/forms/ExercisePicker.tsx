@@ -41,14 +41,38 @@ export function ExercisePicker({ exercises, onPick, label = "Add exercise" }: { 
   );
 }
 
-export function MuscleChips({ options, value, onChange }: { options: readonly string[]; value: string[]; onChange: (v: string[]) => void }) {
+export function MuscleChips({
+  options,
+  value,
+  onChange,
+  readOnly = false,
+}: {
+  options: readonly string[];
+  value: string[];
+  onChange?: (v: string[]) => void;
+  readOnly?: boolean;
+}) {
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Muscle groups">
       {options.map((m) => {
         const on = value.includes(m);
+        if (readOnly || !onChange) {
+          return (
+            <span key={m} className={`chip pointer-events-none select-none ${on ? "chip-on" : ""}`}>
+              {m}
+            </span>
+          );
+        }
         return (
-          <button key={m} type="button" aria-pressed={on} className={`chip ${on ? "chip-on" : ""}`}
-            onClick={() => onChange(on ? value.filter((x) => x !== m) : [...value, m])}>{m}</button>
+          <button
+            key={m}
+            type="button"
+            aria-pressed={on}
+            className={`chip ${on ? "chip-on" : ""}`}
+            onClick={() => onChange(on ? value.filter((x) => x !== m) : [...value, m])}
+          >
+            {m}
+          </button>
         );
       })}
     </div>

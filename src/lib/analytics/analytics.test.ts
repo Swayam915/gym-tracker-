@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { currentStreak, weightChange, resolveRange, bucketWorkouts, type WorkoutRecord } from "./index";
+import { DURATION_RANGES, currentStreak, weightChange, resolveRange, bucketWorkouts, sessionDurationStats, formatDurationLabel, type WorkoutRecord } from "./index";
 
 test("streak allows one rest day, breaks after two", () => {
   assert.equal(currentStreak(["2026-11-08", "2026-11-06", "2026-11-05"], "2026-11-08"), 3);
@@ -27,4 +27,29 @@ test("bucketing sums volume per week", () => {
     exercises: [{ exerciseId: "a", name: "A", primaryMuscle: "Chest", sets: [{ weight: 100, reps: 5 }] }] });
   const b = bucketWorkouts([w("2026-11-02"), w("2026-11-04"), w("2026-11-09")], "week");
   assert.deepEqual(b.map((x) => [x.workouts, x.volume]), [[2, 1000], [1, 500]]);
+});
+
+test("sessionDurationStats computes 2-hour buckets and highlights average zone", () => {
+  const stats = sessionDurationStats([25, 35, 50, 65, 80, 105, null, 180]);
+  assert.equal(stats.timedSessions, 6);
+  assert.equal(stats.avgMinutes, 60);
+  assert.equal(formatDurationLabel(60), "1 hr");
+  assert.equal(formatDurationLabel(75), "1hr 15m");
+  assert.deepEqual(
+    stats.buckets.map((b) => [b.key, b.sessions, b.isAvgBucket]),
+    [
+      ["lt30", 1, false],
+      ["30-45", 1, false],
+      ["45-60", 1, false],
+      ["60-75", 1, true],
+      ["75-90", 1, false],
+      ["90-120", 1, false],
+    ],
+  );
+
+  const midpointStats = sessionDurationStats(DURATION_RANGES.map((r) => r.midpointMin));
+  assert.deepEqual(
+    midpointStats.buckets.map((b) => b.sessions),
+    [1, 1, 1, 1, 1, 1],
+  );
 });

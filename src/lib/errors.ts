@@ -1,6 +1,6 @@
 import { ZodError } from "zod";
 
-export type ErrorCode = "VALIDATION" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT";
+type ErrorCode = "VALIDATION" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT";
 export class AppError extends Error {
   constructor(message: string, public code: ErrorCode = "VALIDATION") {
     super(message);

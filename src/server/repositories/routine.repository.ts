@@ -8,7 +8,7 @@ const include = {
     include: { exercises: { orderBy: { position: "asc" }, include: { exercise: { select: { id: true, name: true, primaryMuscle: true } } } } },
   },
 } satisfies Prisma.RoutineInclude;
-export type RoutineWithDays = Prisma.RoutineGetPayload<{ include: typeof include }>;
+type RoutineWithDays = Prisma.RoutineGetPayload<{ include: typeof include }>;
 
 export interface IRoutineRepository {
   list(userId: string): Promise<RoutineWithDays[]>;
@@ -45,8 +45,8 @@ export class PrismaRoutineRepository implements IRoutineRepository {
   update(userId: string, id: string, d: RoutineInput) {
     return this.db.$transaction(async (tx) => {
       if (!(await tx.routine.findFirst({ where: { id, userId }, select: { id: true } }))) return null;
-      await tx.routineDay.deleteMany({ where: { routineId: id } });
-      return tx.routine.update({ where: { id }, data: data(d), include });
+      await tx.routineDay.deleteMany({ where: { routineId: id, routine: { userId } } });
+      return tx.routine.update({ where: { id, userId }, data: data(d), include });
     });
   }
   async delete(userId: string, id: string) { return (await this.db.routine.deleteMany({ where: { id, userId } })).count > 0; }
@@ -54,8 +54,7 @@ export class PrismaRoutineRepository implements IRoutineRepository {
     return this.db.$transaction(async (tx) => {
       if (!(await tx.routine.findFirst({ where: { id, userId }, select: { id: true } }))) return false;
       await tx.routine.updateMany({ where: { userId }, data: { isActive: false } });
-      await tx.routine.update({ where: { id }, data: { isActive: true } });
-      return true;
+      return (await tx.routine.updateMany({ where: { id, userId }, data: { isActive: true } })).count > 0;
     });
   }
   

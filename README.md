@@ -1,6 +1,6 @@
 # Ironlog – gym activity tracker
 
-Next.js 14 (App Router) · React 18 · TypeScript · Prisma · Zod · Tailwind · Recharts
+Next.js 16.4 (App Router) · React 18 · TypeScript · Prisma · Zod · Tailwind CSS · Recharts
 
 ## Quick start (Supabase)
 
@@ -34,7 +34,7 @@ src/server/
 src/lib/
   analytics/        Pure functions (streak, volume, PRs, buckets) – unit tested
   validation/       Zod schemas shared by client-facing actions and services
-  auth/             JWT (jose) + httpOnly cookie session, bcrypt hashing
+  auth/             JWT (jose) + httpOnly cookie session, Google OAuth 2.0 PKCE, rate limiter, bcrypt
   data/             Starter exercises and routine templates
 prisma/schema.prisma  User, Exercise, Workout, WorkoutExercise, ExerciseSet,
                       BodyWeightEntry, Routine, RoutineDay, RoutineDayExercise
@@ -47,13 +47,14 @@ SOLID in practice: services depend on repository interfaces (DIP), each service 
 - Passwords: bcrypt (cost 12); login uses a constant-time dummy compare for unknown emails.
 - Session: signed JWT in an `httpOnly`, `SameSite=Lax`, `Secure` (production) cookie, 7 days. Middleware redirects unauthenticated users; **each server action and page also calls `requireUser()`** (middleware is not the only gate).
 - Isolation: every repository method takes `userId` and filters by it (`findFirst({ id, userId })`, `deleteMany({ id, userId })`). Exercise and routine references in submitted payloads are verified to be built-in or owned by the caller. Another user's workout id returns 404.
+- Rate limiting: in-memory fixed-window rate limiter on signup, password login, and Google OAuth endpoints (`src/lib/auth/rate-limit.ts`).
 - Server actions get Next.js' built-in Origin/CSRF protection. All input is validated with Zod on the server.
 
 ## Deploying (Vercel + Supabase)
 
 1. Run `npm run db:migrate -- --name init` once locally and commit the generated `prisma/migrations` folder.
 2. Push the repo to GitHub and import it in Vercel.
-3. In Vercel → Settings → Environment Variables add `DATABASE_URL`, `DIRECT_URL` and `AUTH_SECRET` (never commit `.env`).
+3. In Vercel → Settings → Environment Variables add `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, and `APP_URL` (plus optional `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` if Google OAuth is enabled; never commit `.env`).
 4. Set the Vercel build command to `npx prisma migrate deploy && npm run build`.
 5. Seed the starter exercises once: `npm run db:seed` (it also self-heals at signup if the library is empty).
 
@@ -68,5 +69,6 @@ Supabase hardening checklist:
 - "Today" for dashboard stats uses the server's UTC date; the workout form defaults to the browser's local date.
 - Weight unit (kg/lb) changes labels only; stored numbers are not converted.
 - Analytics load a user's full history and aggregate in memory – fine for years of personal data; move to SQL aggregates if needed.
-- No rate limiting on login yet (add e.g. Upstash Ratelimit in `auth.actions.ts`).
+- Rate limiting in `src/lib/auth/rate-limit.ts` uses an in-memory `Map` (swap to a shared store like Redis for multi-instance horizontal scaling).
+- Next.js 16.4 logs a deprecation notice for `src/middleware.ts` favoring the newer `proxy` file convention (`src/proxy.ts`); `middleware.ts` currently remains functional and guarded independently by `requireUser()`.
 - Not included yet: email verification/password reset, CSV export, component/e2e tests.

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Moon, Sun } from "lucide-react";
+import { Check, Flame, Moon, Plus, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTheme, type ThemeMode } from "@/components/ui/ThemeProvider";
 import "./landing.css";
@@ -929,15 +929,19 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
   const plateSpec = getPlateSpec(theme);
   const totalBarKg = 20 + 2 * plates.reduce((sum, w) => sum + w, 0);
   const barMessage =
-    totalBarKg <= 20
-      ? "Empty bar. Load some plates."
-      : totalBarKg < 60
-        ? "Warm-up weight"
-        : totalBarKg < 100
-          ? "Working weight"
-          : totalBarKg < 140
-            ? "Heavy. Chalk up."
-            : "New PR territory 🔥";
+    totalBarKg <= 20 ? (
+      "Empty bar. Load some plates."
+    ) : totalBarKg < 60 ? (
+      "Warm-up weight"
+    ) : totalBarKg < 100 ? (
+      "Working weight"
+    ) : totalBarKg < 140 ? (
+      "Heavy. Chalk up."
+    ) : (
+      <span className="inline-flex items-center gap-1.5">
+        New PR territory <Flame className="h-[18px] w-[18px] shrink-0" aria-hidden />
+      </span>
+    );
 
   const liftValues = LIFT_DATA[lift];
   const minLift = Math.min(...liftValues) - 5;
@@ -1146,9 +1150,18 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
                 Start from today’s routine day, tweak the sets and save. Add set copies the last one, so you only change what changed.
               </p>
               <ul className="tick">
-                <li>Weight, reps and optional RPE for every set</li>
-                <li>Start from your active routine and adjust before saving</li>
-                <li>Edit or delete any workout later</li>
+                <li>
+                  <Check className="tick-ic" aria-hidden />
+                  <span>Weight, reps and optional RPE for every set</span>
+                </li>
+                <li>
+                  <Check className="tick-ic" aria-hidden />
+                  <span>Start from your active routine and adjust before saving</span>
+                </li>
+                <li>
+                  <Check className="tick-ic" aria-hidden />
+                  <span>Edit or delete any workout later</span>
+                </li>
               </ul>
             </div>
             <div className="ps rv d1" ref={psRef}>
@@ -1162,7 +1175,9 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
                         <span>
                           {i + 1} · {w} kg × {r}
                         </span>
-                        <b className={`ok${i < checksOn ? " on" : ""}`}>✓</b>
+                        <b className={`ok${i < checksOn ? " on" : ""}`}>
+                          <Check className="h-4 w-4 stroke-[2.8]" aria-hidden />
+                        </b>
                       </div>
                     ))}
                   </div>
@@ -1175,7 +1190,8 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
                   <b>{sessionVolume} kg</b>
                 </div>
                 <button className="add" type="button" onClick={addSet}>
-                  + Add set
+                  <Plus className="h-4 w-4 stroke-[2.6]" aria-hidden />
+                  <span>Add set</span>
                 </button>
               </div>
             </div>
@@ -1265,7 +1281,13 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
                 </button>
                 {isCoarse && (
                   <button className="b" type="button" onClick={() => permRef.current?.()}>
-                    {tiltEnabled ? "Tilt on ✓" : "Enable tilt"}
+                    {tiltEnabled ? (
+                      <>
+                        Tilt on <Check className="h-4 w-4" aria-hidden />
+                      </>
+                    ) : (
+                      "Enable tilt"
+                    )}
                   </button>
                 )}
               </div>

@@ -3,20 +3,14 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { MUSCLE_GROUPS, ROUTINE_TYPES, ROUTINE_TYPE_LABEL, type RoutineType } from "@/lib/constants";
+import type { RoutineDraft } from "@/lib/routine-draft";
 import { saveRoutine } from "@/server/actions/routine.actions";
+import { uid } from "@/lib/uid";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { ExercisePicker, MuscleChips, type ExerciseOption } from "./ExercisePicker";
 
-type Ex = { key: string; exerciseId: string; name: string; targetSets: string; targetReps: string; targetWeight: string };
-type Day = { key: string; name: string; muscleGroups: string[]; exercises: Ex[] };
-export type RoutineDraft = { id?: string; name: string; type: RoutineType; days: Day[] };
-
-const uid = () => crypto.randomUUID();
-export const draftFromRoutine = (r: { id: string; name: string; type: string; days: { name: string; muscleGroups: string; exercises: { exerciseId: string; targetSets: number; targetReps: string; targetWeight: number | null; exercise: { name: string } }[] }[] }): RoutineDraft => ({
-  id: r.id, name: r.name, type: r.type as RoutineType,
-  days: r.days.map((d) => ({ key: uid(), name: d.name, muscleGroups: d.muscleGroups ? d.muscleGroups.split(",") : [],
-    exercises: d.exercises.map((e) => ({ key: uid(), exerciseId: e.exerciseId, name: e.exercise.name, targetSets: String(e.targetSets), targetReps: e.targetReps, targetWeight: e.targetWeight != null ? String(e.targetWeight) : "" })) })),
-});
-export const emptyDraft = (): RoutineDraft => ({ name: "", type: "CUSTOM", days: [{ key: uid(), name: "Day 1", muscleGroups: [], exercises: [] }] });
+type Day = RoutineDraft["days"][number];
+type Ex = Day["exercises"][number];
 
 const swap = <T,>(a: T[], i: number, j: number) => { if (j < 0 || j >= a.length) return a; const c = [...a]; [c[i], c[j]] = [c[j], c[i]]; return c; };
 
@@ -49,9 +43,12 @@ export function RoutineEditor({ exercises, initial, unit }: { exercises: Exercis
       <section className="card grid gap-4 sm:grid-cols-2">
         <div><label htmlFor="rname" className="label">Routine name</label><input id="rname" required maxLength={60} className="input" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} /></div>
         <div><label htmlFor="rtype" className="label">Type</label>
-          <select id="rtype" className="input" value={d.type} onChange={(e) => setD({ ...d, type: e.target.value as RoutineType })}>
-            {ROUTINE_TYPES.map((t) => <option key={t} value={t}>{ROUTINE_TYPE_LABEL[t]}</option>)}
-          </select></div>
+          <SelectDropdown
+            id="rtype"
+            value={d.type}
+            onChange={(val) => setD({ ...d, type: val as RoutineType })}
+            options={ROUTINE_TYPES.map((t) => ({ value: t, label: ROUTINE_TYPE_LABEL[t] }))}
+          /></div>
       </section>
 
       {d.days.map((day, i) => (

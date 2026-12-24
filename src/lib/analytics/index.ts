@@ -1,4 +1,5 @@
 import { addDays, dayStr, startOfMonth, startOfWeek, toDay } from "@/lib/dates";
+import { isValidIsoDate } from "@/lib/validation/schemas";
 
 export type WorkoutRecord = {
   id: string;
@@ -34,19 +35,19 @@ export function weightChange(entries: { date: Date; weight: number }[], daysAgo:
   return base ? Math.round((latest.weight - base.weight) * 10) / 10 : null;
 }
 
-export type RangeKey = "week" | "month" | "3m" | "year" | "custom";
+type RangeKey = "week" | "month" | "3m" | "year" | "custom";
+const MAX_CUSTOM_RANGE_DAYS = 366 * 5;
 export function resolveRange(key?: string, from?: string, to?: string, now = new Date()) {
   const end = toDay(dayStr(now));
   const days: Record<string, number> = { week: 7, month: 30, "3m": 90, year: 365 };
-  if (key === "custom" && from && to && /^\d{4}-\d{2}-\d{2}$/.test(from + "") && /^\d{4}-\d{2}-\d{2}$/.test(to + "")) {
+  if (key === "custom" && typeof from === "string" && typeof to === "string" && isValidIsoDate(from) && isValidIsoDate(to)) {
     const f = toDay(from), t = toDay(to);
-    if (f <= t) return { key: "custom" as RangeKey, from: f, to: t };
+    const spanDays = Math.round((t.getTime() - f.getTime()) / 86_400_000);
+    if (f <= t && spanDays <= MAX_CUSTOM_RANGE_DAYS) return { key: "custom" as RangeKey, from: f, to: t };
   }
   const k = (key && key in days ? key : "month") as RangeKey;
   return { key: k, from: addDays(end, -(days[k] - 1)), to: end };
 }
-
-export const inRange = (d: Date, r: { from: Date; to: Date }) => d >= r.from && d <= r.to;
 
 export function bucketWorkouts(records: WorkoutRecord[], period: "week" | "month") {
   const map = new Map<string, { label: string; workouts: number; volume: number }>();
@@ -103,8 +104,67 @@ export function personalRecords(records: WorkoutRecord[]) {
   return [...best.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function dayCounts(records: WorkoutRecord[]): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const w of records) out[dayStr(w.date)] = (out[dayStr(w.date)] ?? 0) + 1;
-  return out;
+const SESSION_DURATION_MAX_MIN = 120;
+
+export interface DurationBucket {
+  key: string;
+  label: string;
+  sessions: number;
+  sharePct: number;
+  isAvgBucket: boolean;
+}
+
+export const DURATION_RANGES: readonly {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  midpointMin: number;
+}[] = [
+  { key: "lt30", label: "< 30 mins", min: 1, max: 29, midpointMin: 25 },
+  { key: "30-45", label: "30–45 mins", min: 30, max: 44, midpointMin: 38 },
+  { key: "45-60", label: "45–60 mins", min: 45, max: 59, midpointMin: 52 },
+  { key: "60-75", label: "1hr – 1hr 15m", min: 60, max: 74, midpointMin: 68 },
+  { key: "75-90", label: "1hr 15m – 1hr 30m", min: 75, max: 89, midpointMin: 82 },
+  { key: "90-120", label: "1hr 30m – 2hr", min: 90, max: SESSION_DURATION_MAX_MIN, midpointMin: 105 },
+];
+
+export function formatDurationLabel(mins: number): string {
+  if (mins < 60) return `${mins} min${mins === 1 ? "" : "s"}`;
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  if (rem === 0) return `${hrs} hr${hrs === 1 ? "" : "s"}`;
+  return `${hrs}hr ${rem}m`;
+}
+
+export function sessionDurationStats(durations: (number | null | undefined)[]): {
+  avgMinutes: number | null;
+  timedSessions: number;
+  buckets: DurationBucket[];
+} {
+  const valid = durations.filter(
+    (d): d is number => typeof d === "number" && Number.isFinite(d) && d >= 1 && d <= SESSION_DURATION_MAX_MIN,
+  );
+  const timedSessions = valid.length;
+  const avgMinutes = timedSessions > 0 ? Math.round(valid.reduce((a, b) => a + b, 0) / timedSessions) : null;
+  const counts = new Map<string, number>(DURATION_RANGES.map((b) => [b.key, 0]));
+  for (const m of valid) {
+    const bucket = DURATION_RANGES.find((b) => m >= b.min && m <= b.max);
+    if (bucket) counts.set(bucket.key, (counts.get(bucket.key) ?? 0) + 1);
+  }
+  const avgKey = avgMinutes != null ? DURATION_RANGES.find((b) => avgMinutes >= b.min && avgMinutes <= b.max)?.key : undefined;
+  return {
+    avgMinutes,
+    timedSessions,
+    buckets: DURATION_RANGES.map((b) => {
+      const sessions = counts.get(b.key) ?? 0;
+      return {
+        key: b.key,
+        label: b.label,
+        sessions,
+        sharePct: timedSessions > 0 ? Math.round((sessions / timedSessions) * 100) : 0,
+        isAvgBucket: b.key === avgKey,
+      };
+    }),
+  };
 }

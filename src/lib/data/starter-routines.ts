@@ -1,6 +1,6 @@
 import type { RoutineType } from "@/lib/constants";
 type Ex = [name: string, sets: number, reps: string];
-export type StarterRoutine = { name: string; type: RoutineType; days: { name: string; muscleGroups: string[]; exercises: Ex[] }[] };
+type StarterRoutine = { name: string; type: RoutineType; days: { name: string; muscleGroups: string[]; exercises: Ex[] }[] };
 
 export const STARTER_ROUTINES: StarterRoutine[] = [
   {

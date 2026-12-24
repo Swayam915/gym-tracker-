@@ -46,7 +46,6 @@ export type WorkoutPrRow = Prisma.WorkoutGetPayload<{ select: typeof prSelect }>
 export interface IWorkoutRepository {
   list(userId: string, opts: { take: number; skip: number }): Promise<WorkoutWithDetails[]>;
   count(userId: string): Promise<number>;
-  listAll(userId: string): Promise<WorkoutWithDetails[]>;
   listAnalytics(userId: string, range?: { from?: Date; to?: Date }): Promise<WorkoutAnalyticsRow[]>;
   listDates(userId: string): Promise<{ date: Date }[]>;
   listPersonalRecords(userId: string): Promise<WorkoutPrRow[]>;
@@ -62,8 +61,8 @@ const data = (d: WorkoutInput) => ({
   notes: d.notes || null, sourceDayId: d.sourceDayId ?? null,
   exercises: {
     create: d.exercises.map((e, i) => ({
-      exerciseId: e.exerciseId, position: i, notes: e.notes || null,
-      sets: { create: e.sets.map((s, j) => ({ setNumber: j + 1, weight: s.weight, reps: s.reps, rpe: s.rpe ?? null, notes: s.notes || null })) },
+      exerciseId: e.exerciseId, position: i,
+      sets: { create: e.sets.map((s, j) => ({ setNumber: j + 1, weight: s.weight, reps: s.reps })) },
     })),
   },
 });
@@ -74,7 +73,6 @@ export class PrismaWorkoutRepository implements IWorkoutRepository {
     return this.db.workout.findMany({ relationLoadStrategy: "join", where: { userId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }], take, skip, include });
   }
   count(userId: string) { return this.db.workout.count({ where: { userId } }); }
-  listAll(userId: string) { return this.db.workout.findMany({ relationLoadStrategy: "join", where: { userId }, orderBy: { date: "asc" }, include }); }
   listAnalytics(userId: string, range?: { from?: Date; to?: Date }) {
     return this.db.workout.findMany({
       relationLoadStrategy: "join",
@@ -103,8 +101,8 @@ export class PrismaWorkoutRepository implements IWorkoutRepository {
   update(userId: string, id: string, d: WorkoutInput) {
     return this.db.$transaction(async (tx) => {
       if (!(await tx.workout.findFirst({ where: { id, userId }, select: { id: true } }))) return null;
-      await tx.workoutExercise.deleteMany({ where: { workoutId: id } }); // sets cascade
-      return tx.workout.update({ where: { id }, data: data(d), include });
+      await tx.workoutExercise.deleteMany({ where: { workoutId: id, workout: { userId } } }); // sets cascade
+      return tx.workout.update({ where: { id, userId }, data: data(d), include });
     });
   }
   async delete(userId: string, id: string) { return (await this.db.workout.deleteMany({ where: { id, userId } })).count > 0; }

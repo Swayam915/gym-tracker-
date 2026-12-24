@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Dumbbell, Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { workouts } from "@/server/container";
 import { splitCsv } from "@/lib/constants";
@@ -26,7 +26,13 @@ export default async function WorkoutsPage({ searchParams }: { searchParams: Pro
             return (
               <li key={w.id}><Link href={`/workouts/${w.id}`} className="card block transition hover:border-brass-400/40">
                 <div className="flex items-start justify-between gap-3">
-                  <div><p className="font-semibold">{w.name || splitCsv(w.muscleGroups).join(", ") || "Workout"}</p><p className="muted">{fmtDate(w.date)}{w.durationMin ? ` · ${w.durationMin} min` : ""}</p></div>
+                  <div>
+                    <p className="flex items-center gap-2 font-semibold">
+                      <Dumbbell className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} aria-hidden />
+                      <span>{w.name || splitCsv(w.muscleGroups).join(", ") || "Workout"}</span>
+                    </p>
+                    <p className="muted">{fmtDate(w.date)}{w.durationMin ? ` · ${w.durationMin} min` : ""}</p>
+                  </div>
                   <p className="text-right text-sm text-zinc-400">{w.exercises.length} exercises<br />{sets} sets · {Math.round(vol).toLocaleString()}</p>
                 </div>
                 <p className="muted mt-2 line-clamp-1">{w.exercises.map((e) => e.exercise.name).join(" · ")}</p>
@@ -37,9 +43,9 @@ export default async function WorkoutsPage({ searchParams }: { searchParams: Pro
       )}
       {pages > 1 && (
         <nav aria-label="Pagination" className="mt-5 flex items-center justify-between">
-          {page > 1 ? <Link className="btn btn-ghost" href={`/workouts?page=${page - 1}`}>Newer</Link> : <span />}
+          {page > 1 ? <Link className="btn btn-ghost" href={`/workouts?page=${page - 1}`}><ChevronLeft className="h-4 w-4" aria-hidden /> Newer</Link> : <span />}
           <span className="muted">Page {page} of {pages}</span>
-          {page < pages ? <Link className="btn btn-ghost" href={`/workouts?page=${page + 1}`}>Older</Link> : <span />}
+          {page < pages ? <Link className="btn btn-ghost" href={`/workouts?page=${page + 1}`}>Older <ChevronRight className="h-4 w-4" aria-hidden /></Link> : <span />}
         </nav>
       )}
     </>

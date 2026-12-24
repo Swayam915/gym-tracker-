@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: { default: "Ironlog – gym tracker", template: "%s · Ironlog" },
   description: "Log every set, track body weight, and see your progress.",
 };
-export const viewport: Viewport = { themeColor: "#fbf3e4", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#0d0e11", width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
@@ -17,7 +17,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" data-theme={theme}>
       <body className="min-h-screen font-sans">
-        <ThemeProvider initialTheme={theme}>{children}</ThemeProvider>
+        <ThemeProvider initialTheme={theme}>
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

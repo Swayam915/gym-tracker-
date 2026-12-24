@@ -11,7 +11,8 @@ export interface IUserRepository {
   create(d: { email: string; name: string; passwordHash: string }): Promise<SafeUser & { tokenVersion: number }>;
   upsertGoogleUser(d: { googleId: string; email: string; name: string }): Promise<{ user: SafeUser & { tokenVersion: number }; isNew: boolean }>;
   update(id: string, d: { name: string; weightUnit: string }): Promise<SafeUser>;
-  setPassword(id: string, hash: string): Promise<void>;
+  setPassword(id: string, hash: string): Promise<number>;
+  bumpTokenVersion(id: string): Promise<void>;
 }
 
 export class PrismaUserRepository implements IUserRepository {
@@ -33,8 +34,17 @@ export class PrismaUserRepository implements IUserRepository {
     const byGoogle = await this.db.user.findUnique({ where: { googleId: d.googleId }, select: { ...select, tokenVersion: true } });
     if (byGoogle) return { user: byGoogle, isNew: false };
 
-    const byEmail = await this.db.user.findUnique({ where: { email: d.email }, select: { ...select, tokenVersion: true } });
+    const byEmail = await this.db.user.findUnique({ where: { email: d.email }, select: { ...select, googleId: true, tokenVersion: true } });
     if (byEmail) {
+      if (byEmail.googleId && byEmail.googleId !== d.googleId) {
+        throw new AppError("This email is already linked to a different Google account.", "CONFLICT");
+      }
+      if (byEmail.googleId === d.googleId) {
+        return {
+          user: { id: byEmail.id, email: byEmail.email, name: byEmail.name, weightUnit: byEmail.weightUnit, tokenVersion: byEmail.tokenVersion },
+          isNew: false,
+        };
+      }
       const updated = await this.db.user.update({
         where: { id: byEmail.id },
         data: { googleId: d.googleId },
@@ -59,6 +69,14 @@ export class PrismaUserRepository implements IUserRepository {
   }
   update(id: string, d: { name: string; weightUnit: string }) { return this.db.user.update({ where: { id }, data: d, select }); }
   async setPassword(id: string, passwordHash: string) {
-    await this.db.user.update({ where: { id }, data: { passwordHash, tokenVersion: { increment: 1 } } });
+    const updated = await this.db.user.update({
+      where: { id },
+      data: { passwordHash, tokenVersion: { increment: 1 } },
+      select: { tokenVersion: true },
+    });
+    return updated.tokenVersion;
+  }
+  async bumpTokenVersion(id: string) {
+    await this.db.user.updateMany({ where: { id }, data: { tokenVersion: { increment: 1 } } });
   }
 }

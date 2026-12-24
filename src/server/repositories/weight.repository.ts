@@ -1,8 +1,8 @@
 import type { PrismaClient } from "@prisma/client";
 import { toDay } from "@/lib/dates";
 
-export type WeightDTO = { id: string; date: Date; weight: number; note: string | null };
-export type WeightInput = { date: string; weight: number; note?: string };
+type WeightDTO = { id: string; date: Date; weight: number; note: string | null };
+type WeightInput = { date: string; weight: number; note?: string };
 
 export interface IWeightRepository {
   list(userId: string): Promise<WeightDTO[]>;

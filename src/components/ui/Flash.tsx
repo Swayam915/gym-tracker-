@@ -2,10 +2,11 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
+import { sanitizeFlashMessage } from "@/lib/messages";
 
 /** Shows ?msg=… as a short-lived toast (set by redirects after a successful save). */
 export function Flash() {
-  const msg = useSearchParams().get("msg");
+  const msg = sanitizeFlashMessage(useSearchParams().get("msg"));
   const [shown, setShown] = useState<string | null>(null);
   useEffect(() => {
     if (!msg) return;

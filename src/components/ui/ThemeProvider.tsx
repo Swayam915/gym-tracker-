@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
 export type ThemeMode = "light" | "dark";
@@ -37,39 +37,45 @@ export function ThemeProvider({
 
   useEffect(() => {
     try {
-      const stored = window.localStorage.getItem(THEME_KEY);
-      if (stored === "light" || stored === "dark") {
-        setThemeState(stored);
-        persistTheme(stored);
-        return;
+      const storedMode = window.localStorage.getItem(THEME_KEY);
+      if (storedMode === "light" || storedMode === "dark") {
+        setThemeState(storedMode);
+        persistTheme(storedMode);
+      } else {
+        persistTheme(initialTheme);
       }
     } catch {
-      // Ignore storage access errors
+      persistTheme(initialTheme);
     }
-    persistTheme(initialTheme);
   }, [initialTheme]);
 
-  const setTheme = (next: ThemeMode) => {
+  const setTheme = useCallback((next: ThemeMode) => {
     setThemeState(next);
     persistTheme(next);
-  };
+  }, []);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setTheme(theme === "light" ? "dark" : "light");
-  };
+  }, [theme, setTheme]);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
+    <ThemeContext.Provider
+      value={{
+        theme,
+        setTheme,
+        toggleTheme,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );
 }
 
-export function useTheme() {
+export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
   if (!ctx) {
     return {
-      theme: "light" as ThemeMode,
+      theme: "light",
       setTheme: () => {},
       toggleTheme: () => {},
     };

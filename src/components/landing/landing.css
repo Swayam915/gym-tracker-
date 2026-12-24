@@ -316,8 +316,8 @@
 
 .il-landing .show { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; align-items: center; }
 .il-landing .tick { list-style: none; display: grid; gap: 12px; padding: 0; }
-.il-landing .tick li { padding-left: 34px; position: relative; font-size: 18px; }
-.il-landing .tick li:before { content: "✓"; position: absolute; left: 0; color: var(--y); font-weight: 800; }
+.il-landing .tick li { display: flex; align-items: flex-start; gap: 11px; font-size: 18px; }
+.il-landing .tick-ic { color: var(--y); width: 20px; height: 20px; flex-shrink: 0; margin-top: 3px; stroke-width: 2.8; }
 
 .il-landing .ps { perspective: 1300px; display: grid; place-items: center; padding: 20px 0; touch-action: pan-y; }
 .il-landing .ph {
@@ -335,7 +335,7 @@
 .il-landing .ex { border-top: 1px solid var(--ln); padding: 12px 0; font-size: 15px; }
 .il-landing .ex > span { display: block; color: var(--mut); font-size: 13px; }
 .il-landing .set { display: flex; justify-content: space-between; margin-top: 7px; color: var(--mut); font-size: 15px; }
-.il-landing .ok { color: var(--y); opacity: 0; transform: scale(0.3); transition: 0.4s; }
+.il-landing .ok { color: var(--y); opacity: 0; transform: scale(0.3); transition: 0.4s; display: inline-flex; align-items: center; justify-content: center; }
 .il-landing .ok.on { opacity: 1; transform: none; }
 .il-landing .set.new { animation: il-pop 0.4s; }
 @keyframes il-pop { from { opacity: 0; transform: translateX(-14px); } }
@@ -352,6 +352,10 @@
   padding: 13px;
   font: 700 16px ui-sans-serif, system-ui;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 .il-landing .add:active { transform: scale(0.97); }
 

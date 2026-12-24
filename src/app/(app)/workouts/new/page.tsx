@@ -1,19 +1,33 @@
 import { requireUser } from "@/lib/auth/session";
+import { todayStr } from "@/lib/dates";
+import { getTodayScheduleDay } from "@/lib/routine-schedule";
+import { routines } from "@/server/container";
 import { loadFormOptions } from "@/server/view-models";
 import { WorkoutForm } from "@/components/forms/WorkoutForm";
-import { PageHeader } from "@/components/ui/primitives";
 
 export const metadata = { title: "Log workout" };
 
-export default async function NewWorkout({ searchParams }: { searchParams: Promise<{ day?: string }> }) {
+export default async function NewWorkout({ searchParams }: { searchParams: Promise<{ day?: string; date?: string }> }) {
   const user = await requireUser();
-  const { options, days } = await loadFormOptions(user.id);
-  const params = await searchParams;
-  const dayId = params.day ?? undefined;
+  const [{ options, days }, activeRoutine, params] = await Promise.all([
+    loadFormOptions(user.id),
+    routines.active(user.id),
+    searchParams,
+  ]);
+
+  const todayPlanDay = getTodayScheduleDay(activeRoutine, todayStr());
+  const initialDate = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : undefined;
+  const initialDayId = params.day ?? (!todayPlanDay?.rest ? todayPlanDay?.dayId ?? undefined : undefined);
+
   return (
-    <>
-      <PageHeader title="Log workout" />
-      <WorkoutForm exercises={options} days={days} initialDayId={dayId} unit={user.weightUnit} />
-    </>
+    <WorkoutForm
+      exercises={options}
+      days={days}
+      initialDate={initialDate}
+      initialDayId={initialDayId}
+      activePlanName={activeRoutine?.name ?? null}
+      todayPlanDay={todayPlanDay}
+      unit={user.weightUnit}
+    />
   );
 }

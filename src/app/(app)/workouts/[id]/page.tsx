@@ -18,8 +18,8 @@ export default async function EditWorkout({ params }: { params: Promise<{ id: st
   const initial: WorkoutDraft = {
     id: w.id, date: dayStr(w.date), name: w.name ?? "", muscleGroups: splitCsv(w.muscleGroups), durationMin: w.durationMin ? String(w.durationMin) : "", notes: w.notes ?? "",
     exercises: w.exercises.map((e) => ({
-      key: e.id, exerciseId: e.exerciseId, name: e.exercise.name, notes: e.notes ?? "",
-      sets: e.sets.map((s) => ({ key: s.id, weight: String(s.weight), reps: String(s.reps), rpe: s.rpe != null ? String(s.rpe) : "", notes: s.notes ?? "" })),
+      key: e.id, exerciseId: e.exerciseId, name: e.exercise.name,
+      sets: e.sets.map((s) => ({ key: s.id, weight: String(s.weight), reps: String(s.reps) })),
     })),
   };
   return (

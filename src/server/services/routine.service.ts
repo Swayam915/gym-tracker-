@@ -1,5 +1,5 @@
 import { AppError } from "@/lib/errors";
-import { routineSchema, type RoutineInput } from "@/lib/validation/schemas";
+import { idSchema, routineSchema, type RoutineInput } from "@/lib/validation/schemas";
 import { STARTER_ROUTINES } from "@/lib/data/starter-routines";
 import type { IRoutineRepository } from "../repositories/routine.repository";
 import type { ExerciseService } from "./exercise.service";
@@ -8,7 +8,10 @@ export class RoutineService {
   constructor(private repo: IRoutineRepository, private exercises: Pick<ExerciseService, "accessibleIds" | "globalIdsByName" | "ensureStarterExercises">) {}
 
   list(userId: string) { return this.repo.list(userId); }
-  get(userId: string, id: string) { return this.repo.get(userId, id); }
+  get(userId: string, id: string) {
+    const parsed = idSchema.safeParse(id);
+    return parsed.success ? this.repo.get(userId, parsed.data) : Promise.resolve(null);
+  }
   active(userId: string) { return this.repo.getActive(userId); }
 
   private async parse(userId: string, raw: unknown) {
@@ -19,12 +22,12 @@ export class RoutineService {
   }
   async create(userId: string, raw: unknown) { return this.repo.create(userId, await this.parse(userId, raw), (await this.repo.list(userId)).length === 0); }
   async update(userId: string, id: string, raw: unknown) {
-    const r = await this.repo.update(userId, id, await this.parse(userId, raw));
+    const r = await this.repo.update(userId, idSchema.parse(id), await this.parse(userId, raw));
     if (!r) throw new AppError("Routine not found", "NOT_FOUND");
     return r;
   }
-  async delete(userId: string, id: string) { if (!(await this.repo.delete(userId, id))) throw new AppError("Routine not found", "NOT_FOUND"); }
-  async activate(userId: string, id: string) { if (!(await this.repo.setActive(userId, id))) throw new AppError("Routine not found", "NOT_FOUND"); }
+  async delete(userId: string, id: string) { if (!(await this.repo.delete(userId, idSchema.parse(id)))) throw new AppError("Routine not found", "NOT_FOUND"); }
+  async activate(userId: string, id: string) { if (!(await this.repo.setActive(userId, idSchema.parse(id)))) throw new AppError("Routine not found", "NOT_FOUND"); }
 
   /** Gives a new user editable Push/Pull/Legs and Bro Split templates; PPL starts active. */
   async createStarters(userId: string) {

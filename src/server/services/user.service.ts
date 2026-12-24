@@ -39,11 +39,13 @@ export class UserService {
 
   updateProfile(userId: string, raw: unknown) { return this.users.update(userId, profileSchema.parse(raw)); }
 
+  revokeSessions(userId: string) { return this.users.bumpTokenVersion(userId); }
+
   async changePassword(userId: string, raw: unknown) {
     const d = passwordSchema.parse(raw);
     const hash = await this.users.findHash(userId);
     if (!hash) throw new AppError("Google sign-in accounts don't have a password.", "VALIDATION");
     if (!(await bcrypt.compare(d.current, hash))) throw new AppError("Current password is incorrect", "UNAUTHORIZED");
-    await this.users.setPassword(userId, await bcrypt.hash(d.next, COST));
+    return this.users.setPassword(userId, await bcrypt.hash(d.next, COST));
   }
 }

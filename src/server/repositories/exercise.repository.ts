@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { unstable_cache } from "next/cache";
 import { AppError } from "@/lib/errors";
 import { splitCsv, joinCsv } from "@/lib/constants";
@@ -7,7 +7,7 @@ export type ExerciseDTO = {
   id: string; name: string; primaryMuscle: string; secondaryMuscles: string[];
   equipment: string; instructions: string | null; isCustom: boolean;
 };
-export type NewExercise = { name: string; primaryMuscle: string; secondaryMuscles: string[]; equipment: string; instructions?: string };
+type NewExercise = { name: string; primaryMuscle: string; secondaryMuscles: string[]; equipment: string; instructions?: string };
 
 export interface IExerciseRepository {
   listAccessible(userId: string): Promise<ExerciseDTO[]>;
@@ -57,19 +57,30 @@ export class PrismaExerciseRepository implements IExerciseRepository {
   async create(userId: string, d: NewExercise) {
     const dupe = await this.db.exercise.findFirst({ where: { name: d.name, OR: [{ userId: null }, { userId }] } });
     if (dupe) throw new AppError("An exercise with this name already exists", "CONFLICT");
-    return toDTO(await this.db.exercise.create({
-      data: { userId, name: d.name, primaryMuscle: d.primaryMuscle, secondaryMuscles: joinCsv(d.secondaryMuscles), equipment: d.equipment, instructions: d.instructions || null },
-    }));
+    try {
+      return toDTO(await this.db.exercise.create({
+        data: { userId, name: d.name, primaryMuscle: d.primaryMuscle, secondaryMuscles: joinCsv(d.secondaryMuscles), equipment: d.equipment, instructions: d.instructions || null },
+      }));
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+        throw new AppError("An exercise with this name already exists", "CONFLICT");
+      }
+      throw e;
+    }
   }
   async deleteOwned(userId: string, id: string) {
-    const ex = await this.db.exercise.findFirst({ where: { id, userId }, select: { id: true } });
-    if (!ex) throw new AppError("Exercise not found", "NOT_FOUND");
-    const [workoutUses, routineUses] = await Promise.all([
-      this.db.workoutExercise.count({ where: { exerciseId: id } }),
-      this.db.routineDayExercise.count({ where: { exerciseId: id } }),
-    ]);
-    if (workoutUses + routineUses > 0) throw new AppError("This exercise is used in a workout or routine, so it can't be deleted", "CONFLICT");
-    await this.db.exercise.delete({ where: { id } });
+    await this.db.$transaction(async (tx) => {
+      const ex = await tx.exercise.findFirst({ where: { id, userId }, select: { id: true } });
+      if (!ex) throw new AppError("Exercise not found", "NOT_FOUND");
+      const [workoutUses, routineUses] = await Promise.all([
+        tx.workoutExercise.count({ where: { exerciseId: id } }),
+        tx.routineDayExercise.count({ where: { exerciseId: id } }),
+      ]);
+      if (workoutUses + routineUses > 0) throw new AppError("This exercise is used in a workout or routine, so it can't be deleted", "CONFLICT");
+      if ((await tx.exercise.deleteMany({ where: { id, userId } })).count === 0) {
+        throw new AppError("Exercise not found", "NOT_FOUND");
+      }
+    });
   }
   async globalIdsByName(names: string[]) {
     const rows = await this.db.exercise.findMany({ where: { userId: null, name: { in: names } }, select: { id: true, name: true } });
