@@ -526,7 +526,7 @@ body {
   -webkit-backdrop-filter: blur(16px);
   border-top: 1px solid var(--border-subtle);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   z-index: 45;
 }
 .il-bottom-nav-item {
@@ -536,7 +536,7 @@ body {
   justify-content: center;
   gap: 4px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   transition: color 0.15s ease;
   text-decoration: none;

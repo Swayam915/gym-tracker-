@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/analytics/analytics.test.ts src/server/__tests__/security.test.ts",
+    "test": "tsx --test src/lib/analytics/analytics.test.ts src/lib/ai/coach.test.ts src/server/__tests__/security.test.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",

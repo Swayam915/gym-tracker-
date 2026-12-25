@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, BookOpen, Dumbbell, LogOut, Scale } from "lucide-react";
+import { BarChart3, BookOpen, Dumbbell, LogOut, Scale, Sparkles } from "lucide-react";
 import { logout } from "@/server/actions/auth.actions";
 import { ThemeToggle } from "@/components/ui/ThemeProvider";
 
@@ -23,6 +23,9 @@ export function SettingsExtras() {
         </Link>
         <Link href="/analytics" className="btn btn-secondary btn-sm">
           <BarChart3 className="h-3.5 w-3.5" aria-hidden /> Full Analytics
+        </Link>
+        <Link href="/ai-coach" className="btn btn-secondary btn-sm">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden /> AI Coach
         </Link>
         <ThemeToggle />
         <form action={logout}>
