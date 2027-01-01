@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth/session";
 import { todayStr } from "@/lib/dates";
+import { isValidIsoDate } from "@/lib/validation/schemas";
 import { getTodayScheduleDay } from "@/lib/routine-schedule";
 import { routines } from "@/server/container";
 import { loadFormOptions } from "@/server/view-models";
@@ -16,7 +17,7 @@ export default async function NewWorkout({ searchParams }: { searchParams: Promi
   ]);
 
   const todayPlanDay = getTodayScheduleDay(activeRoutine, todayStr());
-  const initialDate = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : undefined;
+  const initialDate = params.date && isValidIsoDate(params.date) ? params.date : undefined;
   const initialDayId = params.day ?? (!todayPlanDay?.rest ? todayPlanDay?.dayId ?? undefined : undefined);
 
   return (

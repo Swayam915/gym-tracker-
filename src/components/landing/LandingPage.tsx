@@ -75,50 +75,6 @@ const ROUTINES: Record<RoutineKey, Record<string, [string, string][]>> = {
   },
 };
 
-const PR_CARDS = [
-  {
-    id: "squat",
-    label: "Squat record, tap to flip",
-    weight: "120",
-    reps: " KG × 5",
-    name: "Squat",
-    gain: "+30 KG",
-    bars: [38, 46, 55, 62, 78, 100],
-    est: "Est. 1-rep max 140 kg",
-  },
-  {
-    id: "bench",
-    label: "Bench record, tap to flip",
-    weight: "85",
-    reps: " KG × 6",
-    name: "Bench",
-    gain: "+15 KG",
-    bars: [48, 55, 62, 70, 82, 100],
-    est: "Est. 1-rep max 102 kg",
-  },
-  {
-    id: "deadlift",
-    label: "Deadlift record, tap to flip",
-    weight: "150",
-    reps: " KG × 3",
-    name: "Deadlift",
-    gain: "+40 KG",
-    bars: [36, 48, 58, 70, 84, 100],
-    est: "Est. 1-rep max 165 kg",
-  },
-] as const;
-
-const RING_EXERCISES: readonly [string, string, string][] = [
-  ["Chest", "Barbell Bench Press", "Barbell"],
-  ["Legs", "Back Squat", "Barbell"],
-  ["Back", "Deadlift", "Barbell"],
-  ["Shoulders", "Overhead Press", "Barbell"],
-  ["Back", "Pull-Up", "Bodyweight"],
-  ["Arms", "Barbell Curl", "Barbell"],
-  ["Glutes", "Hip Thrust", "Barbell"],
-  ["Abs", "Hanging Leg Raise", "Bodyweight"],
-];
-
 const HEATMAP_ON: boolean[] = (() => {
   let seed = 7;
   const out: boolean[] = [];
@@ -130,9 +86,15 @@ const HEATMAP_ON: boolean[] = (() => {
   return out;
 })();
 
+const DEMO_SETS: readonly [number, number][] = [
+  [80, 8],
+  [80, 7],
+  [82.5, 6],
+];
+
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-export function LandingPage({ fontClass }: { fontClass: string }) {
+export function LandingPage({ fontClass, initialTodayIso }: { fontClass: string; initialTodayIso: string }) {
   const { theme, toggleTheme } = useTheme();
   const rootRef = useRef<HTMLDivElement>(null);
   const pgRef = useRef<HTMLDivElement>(null);
@@ -141,25 +103,14 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
   const tlRef = useRef<HTMLDivElement>(null);
   const psRef = useRef<HTMLDivElement>(null);
   const phRef = useRef<HTMLDivElement>(null);
-  const twRef = useRef<HTMLDivElement>(null);
-  const twrRef = useRef<HTMLDivElement>(null);
-  const rgwRef = useRef<HTMLDivElement>(null);
-  const rgRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<SVGPathElement>(null);
   const hmRef = useRef<HTMLDivElement>(null);
 
   const [jsReady, setJsReady] = useState(false);
-  const [flipped, setFlipped] = useState<Record<string, boolean>>({});
-  const [sets, setSets] = useState<[number, number][]>([
-    [80, 8],
-    [80, 7],
-    [82.5, 6],
-  ]);
   const [checksOn, setChecksOn] = useState(0);
   const [lift, setLift] = useState<LiftKey>("Bench");
   const [hmCount, setHmCount] = useState(0);
   const [hmLit, setHmLit] = useState(0);
-  const [twVisible, setTwVisible] = useState(false);
   const [routine, setRoutine] = useState<RoutineKey>("Push / Pull / Legs");
   const [day, setDay] = useState("Push");
 
@@ -245,12 +196,6 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
       }),
     );
 
-    cleanups.push(
-      once(twRef.current, () => {
-        setTwVisible(true);
-      }),
-    );
-
     return () => {
       window.removeEventListener("scroll", onScroll);
       rvObserver.disconnect();
@@ -296,7 +241,7 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
       }
     };
 
-    type ControllerOpts = { mh?: HTMLElement | null; my?: number; mx?: number; gy?: number; gx?: number; keep?: boolean; idle?: number };
+    type ControllerOpts = { mh?: HTMLElement | null; my?: number; mx?: number; gy?: number; gx?: number };
     type Controller = {
       o: ControllerOpts;
       set: (y: number, x: number) => void;
@@ -327,7 +272,7 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
         s.tx = -((e.clientY - r.top) / r.height - 0.5) * (o.mx ?? 0);
       };
       const onLeave = (e: PointerEvent) => {
-        if (e.pointerType === "mouse" && !o.keep) {
+        if (e.pointerType === "mouse") {
           s.tx = 0;
           s.ty = 0;
         }
@@ -346,11 +291,9 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
       const onUp = () => {
         if (!s.drag) return;
         s.drag = false;
-        if (!o.keep) {
-          s.tm = window.setTimeout(() => {
-            s.ty = Math.round(s.ty / 360) * 360;
-          }, 1000);
-        }
+        s.tm = window.setTimeout(() => {
+          s.ty = Math.round(s.ty / 360) * 360;
+        }, 1000);
       };
 
       mh.addEventListener("pointermove", onMoveHover);
@@ -379,29 +322,42 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
       },
       { mh: heroRef.current, my: 30, mx: 24, gy: 28, gx: 18 },
     );
+    const unwrapFlipY = (deg: number) => {
+      const norm = (((deg % 360) + 540) % 360) - 180;
+      return Math.abs(norm) > 90 ? norm - Math.sign(norm) * 180 : norm;
+    };
+
     bind3d(
       psRef.current,
       (y, x) => {
-        phRef.current?.style.setProperty("--py", `${y - 8}deg`);
+        phRef.current?.style.setProperty("--py", `${unwrapFlipY(y - 8)}deg`);
         phRef.current?.style.setProperty("--px", `${x}deg`);
       },
       { my: 34, mx: 22, gy: 20, gx: 12 },
     );
-    bind3d(
-      twRef.current,
-      (y, x) => {
-        twrRef.current?.style.setProperty("--ty", `${y - 25}deg`);
-        twrRef.current?.style.setProperty("--tx", `${x}deg`);
-      },
-      { my: 50, mx: 12, gy: 12, gx: 8, keep: true, idle: 7 },
-    );
+    const tiltStages = rootRef.current
+      ? Array.from(rootRef.current.querySelectorAll<HTMLElement>(".m-tilt-stage"))
+      : [];
+    for (const stage of tiltStages) {
+      const card = stage.querySelector<HTMLElement>(".m-tilt-card");
+      if (!card) continue;
+      const baseY = Number(stage.dataset.baseY ?? -8);
+      bind3d(
+        stage,
+        (y, x) => {
+          card.style.setProperty("--py", `${unwrapFlipY(y + baseY)}deg`);
+          card.style.setProperty("--px", `${x}deg`);
+        },
+        { my: 34, mx: 22, gy: 20, gx: 12 },
+      );
+    }
 
     let raf = 0;
-    const loop = (t: number) => {
+    const loop = () => {
       const k = rm ? 0 : 1;
       for (const s of instances) {
         const o = s.o;
-        const ey = s.ty + k * gyroRef.current.x * (o.gy ?? 20) + (o.idle && !rm && !s.drag ? Math.sin(t / 1400) * o.idle : 0);
+        const ey = s.ty + k * gyroRef.current.x * (o.gy ?? 20);
         const ex = s.tx + k * gyroRef.current.y * (o.gx ?? 0);
         s.cy += (ey - s.cy) * 0.14;
         s.cx += (ex - s.cx) * 0.14;
@@ -422,116 +378,13 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
     };
   }, []);
 
-  // 3D rotating exercise ring (auto-spin + drag inertia)
-  useEffect(() => {
-    const host = rgwRef.current;
-    const ring = rgRef.current;
-    if (!host || !ring) return;
-
-    const rm = window.matchMedia("(prefers-reduced-motion:reduce)").matches;
-    let rr = 0;
-    let vrr = 0;
-    let dragging = false;
-    let lx = 0;
-    let visible = false;
-    let last = 0;
-    let raf = 0;
-
-    const cards = Array.from(ring.querySelectorAll<HTMLElement>(".rcd"));
-    const updateCardVisibility = () => {
-      for (let i = 0; i < cards.length; i++) {
-        const deg = ((rr + i * 45) * Math.PI) / 180;
-        const front = Math.cos(deg) > 0.15;
-        cards[i].style.display = front ? "flex" : "none";
-      }
-    };
-    updateCardVisibility();
-
-    const onDown = (e: PointerEvent) => {
-      dragging = true;
-      lx = e.clientX;
-    };
-    const onMove = (e: PointerEvent) => {
-      if (!dragging) return;
-      const dx = e.clientX - lx;
-      lx = e.clientX;
-      rr += dx * 0.4;
-      vrr = dx * 0.4 * 50;
-      ring.style.setProperty("--rr", `${rr}deg`);
-      updateCardVisibility();
-    };
-    const onUp = () => {
-      dragging = false;
-    };
-
-    const tick = (t: number) => {
-      if (!visible) return;
-      const dt = Math.min(0.05, (t - last) / 1000 || 0.016);
-      last = t;
-      if (!dragging) {
-        rr += (vrr + (rm ? 0 : -14)) * dt;
-        vrr *= Math.pow(0.05, dt);
-        ring.style.setProperty("--rr", `${rr}deg`);
-        updateCardVisibility();
-      }
-      raf = requestAnimationFrame(tick);
-    };
-
-    const obs = new IntersectionObserver(
-      (entries) => {
-        visible = Boolean(entries[0]?.isIntersecting);
-        if (visible) {
-          last = performance.now();
-          raf = requestAnimationFrame(tick);
-        } else {
-          cancelAnimationFrame(raf);
-        }
-      },
-      { rootMargin: "120px" },
-    );
-    obs.observe(host);
-
-    const onLeave = (e: PointerEvent) => {
-      if (e.pointerType === "mouse") onUp();
-    };
-
-    host.addEventListener("pointerdown", onDown);
-    host.addEventListener("pointermove", onMove);
-    host.addEventListener("pointerup", onUp);
-    host.addEventListener("pointercancel", onUp);
-    host.addEventListener("pointerleave", onLeave);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      obs.disconnect();
-      host.removeEventListener("pointerdown", onDown);
-      host.removeEventListener("pointermove", onMove);
-      host.removeEventListener("pointerup", onUp);
-      host.removeEventListener("pointercancel", onUp);
-      host.removeEventListener("pointerleave", onLeave);
-    };
-  }, []);
-
-  const addSet = () => {
-    setSets((prev) => {
-      if (prev.length >= 8) return prev;
-      const last = prev[prev.length - 1];
-      const next = [...prev, [last[0], last[1]] as [number, number]];
-      setChecksOn(next.length);
-      return next;
-    });
-  };
-
   const liftValues = LIFT_DATA[lift];
   const minLift = Math.min(...liftValues) - 5;
   const maxLift = Math.max(...liftValues) + 5;
   const chartPoints = liftValues.map((v, i) => [30 + i * (540 / (liftValues.length - 1)), 230 - ((v - minLift) / (maxLift - minLift)) * 200] as const);
   const lineD = chartPoints.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   const lastPt = chartPoints[chartPoints.length - 1];
-  const towerMin = Math.min(...liftValues) - 12;
-  const towerMax = Math.max(...liftValues);
 
-  const sessionVolume = sets.reduce((sum, [w, r]) => sum + w * r, 0).toLocaleString("en-US");
   const currentRoutineDays = Object.keys(ROUTINES[routine]);
   const activeDay = currentRoutineDays.includes(day) ? day : currentRoutineDays[0];
 
@@ -546,7 +399,6 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
           <div className="nl">
             <a href="#features">Features</a>
             <a href="#how">How it works</a>
-            <a href="#lib">Library</a>
             <a href="#routines">Routines</a>
             <a href="#faq">FAQ</a>
           </div>
@@ -612,6 +464,12 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
                 <div className="lab D">
                   25<small>KG</small>
                 </div>
+                <div className="face face-back">
+                  <div className="rings" />
+                </div>
+                <div className="lab lab-back D">
+                  25<small>KG</small>
+                </div>
                 <div className="chip c1 D">
                   <div>
                     <small>Volume</small>
@@ -637,59 +495,6 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
         </div>
 
         <div className="w">
-          <section className="sec" id="records" style={{ paddingBottom: 0 }}>
-            <div className="rv">
-              <div className="D eyb">Your records</div>
-              <h2 className="D sh">
-                The <em>PR wall.</em>
-              </h2>
-              <p className="sub">Every best set, auto-detected and kept for you. Flip a card to see how far it has come.</p>
-            </div>
-            <div className="wall rv">
-              {PR_CARDS.map((card) => (
-                <div
-                  key={card.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={!!flipped[card.id]}
-                  className={`fc${flipped[card.id] ? " flip" : ""}`}
-                  aria-label={card.label}
-                  onClick={() => setFlipped((f) => ({ ...f, [card.id]: !f[card.id] }))}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setFlipped((f) => ({ ...f, [card.id]: !f[card.id] }));
-                    }
-                  }}
-                >
-                  <div className="fi">
-                    <div className="ff">
-                      <small className="D">Personal record</small>
-                      <div className="D n">
-                        {card.weight}
-                        <span>{card.reps}</span>
-                      </div>
-                      <div>
-                        <h3 className="D">{card.name}</h3>
-                        <em className="D">Hover or tap to flip</em>
-                      </div>
-                    </div>
-                    <div className="fb">
-                      <small className="D">{card.name} · 12 weeks</small>
-                      <div className="D g">{card.gain}</div>
-                      <div className="bs" aria-hidden="true">
-                        {card.bars.map((h, idx) => (
-                          <i key={idx} style={{ height: `${h}%`, animationDelay: `${idx * 90}ms` }} />
-                        ))}
-                      </div>
-                      <p>{card.est}</p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
           <section className="sec show" id="features">
             <div className="rv">
               <div className="D eyb">Fast logging</div>
@@ -720,8 +525,8 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
                 <div className="ex">
                   Bench Press<span>Target 4 × 6–8</span>
                   <div>
-                    {sets.map(([w, r], i) => (
-                      <div key={i} className={`set${i >= 3 ? " new" : ""}`}>
+                    {DEMO_SETS.map(([w, r], i) => (
+                      <div key={i} className="set">
                         <span>
                           {i + 1} · {w} kg × {r}
                         </span>
@@ -735,11 +540,7 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
                 <div className="ex">
                   Overhead Press<span>Target 3 × 8–10</span>
                 </div>
-                <div className="vol">
-                  <span>Session volume</span>
-                  <b>{sessionVolume} kg</b>
-                </div>
-                <button className="add" type="button" onClick={addSet}>
+                <button className="add" type="button" disabled aria-disabled="true">
                   <Plus className="h-4 w-4 stroke-[2.6]" aria-hidden />
                   <span>Add set</span>
                 </button>
@@ -747,7 +548,7 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
             </div>
           </section>
 
-          <AppFeaturesPreview />
+          <AppFeaturesPreview initialTodayIso={initialTodayIso} />
 
           <section className="sec" id="how">
             <div className="rv">
@@ -813,63 +614,6 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
                 <div className="D big">
                   <span>{hmCount}</span> <span style={{ fontSize: ".4em", color: "var(--mut)" }}>workouts in 6 months</span>
                 </div>
-              </div>
-            </div>
-
-            <div className="cc rv" style={{ marginTop: 22 }}>
-              <h3 className="D">3D strength towers · one per week</h3>
-              <div className="tb" role="group" aria-label="Lift">
-                {(["Bench", "Squat", "Deadlift"] as LiftKey[]).map((k) => (
-                  <button key={k} type="button" aria-pressed={lift === k} onClick={() => setLift(k)}>
-                    {k}
-                  </button>
-                ))}
-              </div>
-              <div className="tw" ref={twRef} aria-hidden="true">
-                <div className="twr" ref={twrRef}>
-                  <div className="flr" />
-                  {liftValues.map((val, i) => {
-                    const h = twVisible ? 18 + ((val - towerMin) / (towerMax - towerMin)) * 172 : 0;
-                    return (
-                      <div
-                        key={i}
-                        className="cb"
-                        title={`Week ${i + 1}: ${val} kg`}
-                        style={{ left: `${6 + i * 34}px`, transitionDelay: `${i * 70}ms`, "--h": `${h}px` } as React.CSSProperties}
-                      >
-                        <i />
-                        <i />
-                        <i />
-                        <i />
-                        <i />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              <p className="free" style={{ margin: 0 }}>
-                Drag to rotate · tilt your phone to look around
-              </p>
-            </div>
-          </section>
-
-          <section className="sec" id="lib" style={{ paddingBottom: 20 }}>
-            <div className="rv">
-              <div className="D eyb">Exercise library</div>
-              <h2 className="D sh">
-                48 lifts. <em>One ring.</em>
-              </h2>
-              <p className="sub">Search the full library inside the app, or add your own. Drag to spin the ring.</p>
-            </div>
-            <div className="rgw rv" ref={rgwRef}>
-              <div className="il-ring" ref={rgRef} aria-label="Rotating ring of exercises">
-                {RING_EXERCISES.map(([muscle, name, equipment], i) => (
-                  <div key={name} className="rcd" style={{ "--i": i } as React.CSSProperties}>
-                    <small className="D">{muscle}</small>
-                    <h3 className="D">{name}</h3>
-                    <span>{equipment}</span>
-                  </div>
-                ))}
               </div>
             </div>
           </section>

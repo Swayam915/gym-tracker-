@@ -1,3 +1,4 @@
+import { splitCsv } from "@/lib/constants";
 import { exerciseSchema, idSchema } from "@/lib/validation/schemas";
 import { STARTER_EXERCISES } from "@/lib/data/starter-exercises";
 import type { IExerciseRepository } from "../repositories/exercise.repository";
@@ -19,7 +20,7 @@ export class ExerciseService {
   /** Idempotent: inserts any missing built-in exercises. */
   ensureStarterExercises() {
     return this.repo.seedGlobal(STARTER_EXERCISES.map(([name, primaryMuscle, sec, equipment, instructions]) => ({
-      name, primaryMuscle, secondaryMuscles: sec ? sec.split(",") : [], equipment, instructions,
+      name, primaryMuscle, secondaryMuscles: splitCsv(sec), equipment, instructions,
     })));
   }
   globalIdsByName(names: string[]) { return this.repo.globalIdsByName(names); }

@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   Calendar,
@@ -39,20 +38,29 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const DEMO_CAL_WORKOUTS: Record<string, CalWorkout> = {
-  "2026-12-02": { title: "Push Day", duration: "48 min", cats: ["push"], exercises: [["Barbell Bench Press", "4×6-8"], ["Overhead Press", "3×8-10"]] },
-  "2026-12-04": { title: "Upper Power", duration: "58 min", cats: ["pull", "push", "arms"], exercises: [["Deadlift", "3×5"], ["Incline DB Press", "3×10"], ["Barbell Curl", "3×12"]] },
-  "2026-12-06": { title: "Leg Day", duration: "62 min", cats: ["legs"], exercises: [["Back Squat", "4×6-8"], ["Romanian Deadlift", "3×10"]] },
-  "2026-12-10": { title: "Push & Arms", duration: "52 min", cats: ["push", "arms"], exercises: [["Barbell Bench Press", "3×8"], ["Triceps Pushdown", "3×12"]] },
-  "2026-12-12": { title: "Pull Day", duration: "56 min", cats: ["pull", "arms"], exercises: [["Lat Pulldown", "3×10"], ["Seated Cable Row", "3×12"], ["Hammer Curl", "3×12"]] },
-  "2026-12-14": { title: "Leg Day", duration: "64 min", cats: ["legs"], exercises: [["Back Squat", "3×6"], ["Romanian Deadlift", "2×8"], ["Standing Calf Raise", "2×15"]] },
-  "2026-12-18": { title: "Push & Arms", duration: "50 min", cats: ["push", "arms"], exercises: [["Incline DB Press", "3×10"], ["Lateral Raise", "3×15"], ["Overhead Extension", "3×12"]] },
-  "2026-12-19": { title: "Pull Day", duration: "55 min", cats: ["pull", "arms"], exercises: [["Pull-Up", "3×8"], ["Barbell Row", "3×10"], ["Face Pull", "3×15"]] },
-  "2026-12-21": { title: "Leg Day", duration: "64 min", cats: ["legs"], exercises: [["Back Squat", "3×6"], ["Romanian Deadlift", "2×8"], ["Leg Press", "2×12"], ["Standing Calf Raise", "2×15"]] },
+const DEMO_CAL_WORKOUTS: Record<number, CalWorkout> = {
+  2: { title: "Push Day", duration: "48 min", cats: ["push"], exercises: [["Barbell Bench Press", "4×6-8"], ["Overhead Press", "3×8-10"]] },
+  4: { title: "Upper Power", duration: "58 min", cats: ["pull", "push", "arms"], exercises: [["Deadlift", "3×5"], ["Incline DB Press", "3×10"], ["Barbell Curl", "3×12"]] },
+  6: { title: "Leg Day", duration: "62 min", cats: ["legs"], exercises: [["Back Squat", "4×6-8"], ["Romanian Deadlift", "3×10"]] },
+  10: { title: "Push & Arms", duration: "52 min", cats: ["push", "arms"], exercises: [["Barbell Bench Press", "3×8"], ["Triceps Pushdown", "3×12"]] },
+  12: { title: "Pull Day", duration: "56 min", cats: ["pull", "arms"], exercises: [["Lat Pulldown", "3×10"], ["Seated Cable Row", "3×12"], ["Hammer Curl", "3×12"]] },
+  14: { title: "Leg Day", duration: "64 min", cats: ["legs"], exercises: [["Back Squat", "3×6"], ["Romanian Deadlift", "2×8"], ["Standing Calf Raise", "2×15"]] },
+  18: { title: "Push & Arms", duration: "50 min", cats: ["push", "arms"], exercises: [["Incline DB Press", "3×10"], ["Lateral Raise", "3×15"], ["Overhead Extension", "3×12"]] },
+  19: { title: "Pull Day", duration: "55 min", cats: ["pull", "arms"], exercises: [["Pull-Up", "3×8"], ["Barbell Row", "3×10"], ["Face Pull", "3×15"]] },
+  21: { title: "Leg Day", duration: "64 min", cats: ["legs"], exercises: [["Back Squat", "3×6"], ["Romanian Deadlift", "2×8"], ["Leg Press", "2×12"], ["Standing Calf Raise", "2×15"]] },
 };
 
 const REST_WEEKDAYS = new Set([6]); // Sunday
-const TODAY_ISO = "2026-12-23";
+
+function localTodayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function parseIsoParts(iso: string): { year: number; month: number } {
+  const [year, month] = iso.split("-").map(Number);
+  return { year, month: month - 1 };
+}
 
 type ResTab = "muscles" | "duration" | "prs";
 
@@ -61,17 +69,16 @@ type PreviewExercise = {
   short: string;
   muscle: string;
   ytId: string | null;
-  featured: boolean;
   alt: boolean;
 };
 
 const CF_PREVIEW_EXERCISES: PreviewExercise[] = [
-  { name: "Barbell Bench Press", short: "Bench Press", muscle: "Chest", ytId: VERIFIED_YOUTUBE_IDS["Barbell Bench Press"] ?? null, featured: true, alt: false },
-  { name: "Back Squat", short: "Back Squat", muscle: "Quads", ytId: VERIFIED_YOUTUBE_IDS["Back Squat"] ?? null, featured: true, alt: true },
-  { name: "Deadlift", short: "Deadlift", muscle: "Back", ytId: VERIFIED_YOUTUBE_IDS.Deadlift ?? null, featured: true, alt: false },
-  { name: "Overhead Press", short: "Overhead Press", muscle: "Shoulders", ytId: VERIFIED_YOUTUBE_IDS["Overhead Press"] ?? null, featured: true, alt: true },
-  { name: "Pull-Up", short: "Pull-Up", muscle: "Back", ytId: VERIFIED_YOUTUBE_IDS["Pull-Up"] ?? null, featured: true, alt: false },
-  { name: "Barbell Row", short: "Barbell Row", muscle: "Back", ytId: VERIFIED_YOUTUBE_IDS["Barbell Row"] ?? null, featured: true, alt: true },
+  { name: "Barbell Bench Press", short: "Bench Press", muscle: "Chest", ytId: VERIFIED_YOUTUBE_IDS["Barbell Bench Press"] ?? null, alt: false },
+  { name: "Back Squat", short: "Back Squat", muscle: "Quads", ytId: VERIFIED_YOUTUBE_IDS["Back Squat"] ?? null, alt: true },
+  { name: "Deadlift", short: "Deadlift", muscle: "Back", ytId: VERIFIED_YOUTUBE_IDS.Deadlift ?? null, alt: false },
+  { name: "Overhead Press", short: "Overhead Press", muscle: "Shoulders", ytId: VERIFIED_YOUTUBE_IDS["Overhead Press"] ?? null, alt: true },
+  { name: "Pull-Up", short: "Pull-Up", muscle: "Back", ytId: VERIFIED_YOUTUBE_IDS["Pull-Up"] ?? null, alt: false },
+  { name: "Barbell Row", short: "Barbell Row", muscle: "Back", ytId: VERIFIED_YOUTUBE_IDS["Barbell Row"] ?? null, alt: true },
 ];
 
 function fmtShort(iso: string): string {
@@ -134,11 +141,24 @@ function FeatureBullets({ items }: { items: string[] }) {
   );
 }
 
-export function AppFeaturesPreview() {
-  // Interactive Calendar state
-  const [calYear, setCalYear] = useState(2026);
-  const [calMonth, setCalMonth] = useState(11);
-  const [calSelected, setCalSelected] = useState("2026-12-11");
+export function AppFeaturesPreview({ initialTodayIso }: { initialTodayIso: string }) {
+  const initialParts = parseIsoParts(initialTodayIso);
+  // Keep calendar pinned to the real current date (syncing to browser local TZ on mount)
+  const [todayIso, setTodayIso] = useState(initialTodayIso);
+  const [calYear, setCalYear] = useState(initialParts.year);
+  const [calMonth, setCalMonth] = useState(initialParts.month);
+
+  useEffect(() => {
+    const localIso = localTodayIso();
+    if (localIso !== initialTodayIso) {
+      const parts = parseIsoParts(localIso);
+      setTodayIso(localIso);
+      setCalYear(parts.year);
+      setCalMonth(parts.month);
+    }
+  }, [initialTodayIso]);
+
+  const todayParts = parseIsoParts(todayIso);
 
   // Interactive Results tab state
   const [resTab, setResTab] = useState<ResTab>("muscles");
@@ -172,15 +192,6 @@ export function AppFeaturesPreview() {
     setCalYear(y);
   };
 
-  const selectedWorkout = DEMO_CAL_WORKOUTS[calSelected] ?? null;
-  const selectedIsRest = useMemo(() => {
-    if (selectedWorkout) return false;
-    const [y, m, d] = calSelected.split("-").map(Number);
-    return REST_WEEKDAYS.has((new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7);
-  }, [calSelected, selectedWorkout]);
-
-  const cfDisplayed = CF_PREVIEW_EXERCISES.filter((e) => e.featured).slice(0, 6);
-
   return (
     <section className="sec" id="app-features">
       <div className="rv">
@@ -213,16 +224,16 @@ export function AppFeaturesPreview() {
             />
           </div>
 
-          <div className="app-feat-visual">
-            <div className="m-phone" aria-label="Interactive mobile calendar view preview">
+          <div className="app-feat-visual m-tilt-stage" data-base-y="8">
+            <div className="m-phone m-tilt-card m-tilt-like-dash" aria-label="Mobile calendar view preview">
               <div className="m-top">
                 <span className="m-brand">
                   <Dumbbell className="h-[18px] w-[18px]" aria-hidden />
                   <span>Ironlog</span>
                 </span>
-                <Link href="/settings" className="m-icon-btn" aria-label="Settings">
+                <span className="m-icon-btn" aria-hidden="true">
                   <Settings className="h-4 w-4" aria-hidden />
-                </Link>
+                </span>
               </div>
 
               <div className="m-body">
@@ -231,9 +242,9 @@ export function AppFeaturesPreview() {
                     <div className="m-title">Calendar</div>
                     <div className="m-subtitle">Color-dot month keeps details in view.</div>
                   </div>
-                  <Link href="/workouts" className="m-btn">
+                  <span className="m-btn m-btn-static" aria-hidden="true">
                     History
-                  </Link>
+                  </span>
                 </div>
 
                 <div className="m-cal-shell">
@@ -253,9 +264,8 @@ export function AppFeaturesPreview() {
                       type="button"
                       className="m-btn"
                       onClick={() => {
-                        setCalYear(2026);
-                        setCalMonth(11);
-                        setCalSelected(TODAY_ISO);
+                        setCalYear(todayParts.year);
+                        setCalMonth(todayParts.month);
                       }}
                     >
                       Today
@@ -273,18 +283,14 @@ export function AppFeaturesPreview() {
                   <div className="m-cal-grid">
                     {calCells.map((c, idx) => {
                       if (c.empty) return <span key={`e-${idx}`} className="m-cal-cell empty" aria-hidden />;
-                      const wk = DEMO_CAL_WORKOUTS[c.iso];
-                      const isRest = !wk && REST_WEEKDAYS.has(c.wd);
-                      const isToday = c.iso === TODAY_ISO;
-                      const isSel = c.iso === calSelected;
+                      const isToday = c.iso === todayIso;
+                      const wk = isToday ? undefined : DEMO_CAL_WORKOUTS[c.day];
+                      const isRest = !isToday && !wk && REST_WEEKDAYS.has(c.wd);
                       return (
-                        <button
+                        <div
                           key={c.iso}
-                          type="button"
-                          onClick={() => setCalSelected(c.iso)}
-                          className={`m-cal-cell${isToday ? " is-today" : ""}${isSel ? " selected" : ""}`}
+                          className={`m-cal-cell${isToday ? " is-today selected" : ""}`}
                           aria-label={`${c.iso}${wk ? `: ${wk.title}` : isRest ? ": Rest" : ""}`}
-                          aria-pressed={isSel}
                         >
                           <span className="m-day-num">{c.day}</span>
                           <span className="m-dots" aria-hidden="true">
@@ -294,7 +300,7 @@ export function AppFeaturesPreview() {
                               <Moon className="h-2.5 w-2.5" style={{ color: "var(--app-mut)" }} aria-hidden />
                             ) : null}
                           </span>
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -313,47 +319,21 @@ export function AppFeaturesPreview() {
                 </div>
 
                 <div className="m-detail-card">
-                  {selectedWorkout ? (
-                    <>
-                      <div className="m-detail-head">
-                        <div>
-                          <div className="m-detail-date">{fmtShort(calSelected)}</div>
-                          <div className="m-detail-title">{selectedWorkout.title}</div>
-                        </div>
-                        <span className="m-badge m-badge-green">{selectedWorkout.duration}</span>
-                      </div>
-                      <ul className="m-detail-list">
-                        {selectedWorkout.exercises.map(([name, sets]) => (
-                          <li key={name}>
-                            <span>{name}</span>
-                            <strong>{sets}</strong>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  ) : (
-                    <>
-                      <div className="m-detail-head">
-                        <div>
-                          <div className="m-detail-date">{fmtShort(calSelected)}</div>
-                          <div className="m-detail-title">{selectedIsRest ? "Scheduled Rest Day" : "No Workout Logged"}</div>
-                        </div>
-                        <span className={`m-badge ${selectedIsRest ? "m-badge-gold" : "m-badge-open"}`}>
-                          {selectedIsRest ? "Rest" : "Open"}
-                        </span>
-                      </div>
-                      <p className="m-detail-sub">
-                        {selectedIsRest
-                          ? "Active recovery & mobility planned. You can still log a custom session."
-                          : "Tap below to pre-fill this date in Workout Logger."}
-                      </p>
-                      <div className="m-detail-cta">
-                        <Link href={`/workouts/new?date=${calSelected}`} className="m-btn m-btn-primary">
-                          + Log for {fmtDayMonth(calSelected)}
-                        </Link>
-                      </div>
-                    </>
-                  )}
+                  <div className="m-detail-head">
+                    <div>
+                      <div className="m-detail-date">{fmtShort(todayIso)}</div>
+                      <div className="m-detail-title">No Workout Logged</div>
+                    </div>
+                    <span className="m-badge m-badge-open">Open</span>
+                  </div>
+                  <p className="m-detail-sub">
+                    Tap below to pre-fill this date in Workout Logger.
+                  </p>
+                  <div className="m-detail-cta">
+                    <span className="m-btn m-btn-primary m-btn-static" aria-hidden="true">
+                      + Log for {fmtDayMonth(todayIso)}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -381,8 +361,8 @@ export function AppFeaturesPreview() {
             />
           </div>
 
-          <div className="app-feat-visual">
-            <div className="m-phone" aria-label="Dashboard mobile preview">
+          <div className="app-feat-visual m-tilt-stage" data-base-y="8">
+            <div className="m-phone m-tilt-card" aria-label="Dashboard mobile preview">
               <div className="m-top">
                 <span className="m-brand">
                   <Dumbbell className="h-[18px] w-[18px]" aria-hidden />
@@ -408,9 +388,15 @@ export function AppFeaturesPreview() {
                   <div style={{ fontSize: 11, color: "var(--app-sec)", margin: "4px 0 10px" }}>
                     Bench Press · Overhead Press · Incline DB Press · Lateral Raise
                   </div>
-                  <Link href="/workouts/new" className="m-btn m-btn-primary" style={{ width: "100%" }}>
+                  <button
+                    type="button"
+                    className="m-btn m-btn-primary m-btn-static"
+                    disabled
+                    aria-disabled="true"
+                    style={{ width: "100%" }}
+                  >
                     Start Today&apos;s Workout
-                  </Link>
+                  </button>
                 </div>
 
                 <div className="m-dash-kpis">
@@ -506,8 +492,8 @@ export function AppFeaturesPreview() {
             />
           </div>
 
-          <div className="app-feat-visual">
-            <div className="m-phone" aria-label="Interactive results mobile preview">
+          <div className="app-feat-visual m-tilt-stage" data-base-y="-8">
+            <div className="m-phone m-tilt-card" aria-label="Interactive results mobile preview">
               <div className="m-top">
                 <span className="m-brand">
                   <BarChart3 className="h-[18px] w-[18px]" aria-hidden />
@@ -615,16 +601,16 @@ export function AppFeaturesPreview() {
             />
           </div>
 
-          <div className="app-feat-visual">
-            <div className="m-phone m-phone-cf" aria-label="Interactive correct form mobile preview">
+          <div className="app-feat-visual m-tilt-stage" data-base-y="8">
+            <div className="m-phone m-phone-cf m-tilt-card" aria-label="Interactive correct form mobile preview">
               <div className="m-top">
                 <span className="m-brand">
                   <Dumbbell className="h-[18px] w-[18px]" aria-hidden />
                   <span>Ironlog</span>
                 </span>
-                <Link href="/settings" className="m-icon-btn" aria-label="Settings">
+                <span className="m-icon-btn" aria-hidden="true">
                   <Settings className="h-4 w-4" aria-hidden />
-                </Link>
+                </span>
               </div>
 
               <div className="m-body">
@@ -644,7 +630,7 @@ export function AppFeaturesPreview() {
                 </div>
 
                 <div className="m-cf-grid" aria-hidden="true">
-                  {cfDisplayed.map((ex) => {
+                  {CF_PREVIEW_EXERCISES.map((ex) => {
                     const thumb = ex.ytId ? getYoutubeThumbnailUrl(ex.ytId) : null;
                     return (
                       <div key={ex.name} className="m-cf-card">

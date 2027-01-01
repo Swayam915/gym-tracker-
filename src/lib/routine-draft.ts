@@ -1,4 +1,4 @@
-import type { RoutineType } from "@/lib/constants";
+import { splitCsv, type RoutineType } from "@/lib/constants";
 import { uid } from "@/lib/uid";
 
 type RoutineDraftEx = {
@@ -47,7 +47,7 @@ export function draftFromRoutine(r: {
     days: r.days.map((d) => ({
       key: uid(),
       name: d.name,
-      muscleGroups: d.muscleGroups ? d.muscleGroups.split(",") : [],
+      muscleGroups: splitCsv(d.muscleGroups),
       exercises: d.exercises.map((e) => ({
         key: uid(),
         exerciseId: e.exerciseId,
