@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Flame, Moon, Plus, Sun } from "lucide-react";
+import { Check, Moon, Plus, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useTheme, type ThemeMode } from "@/components/ui/ThemeProvider";
+import { useTheme } from "@/components/ui/ThemeProvider";
+import { AppFeaturesPreview } from "./AppFeaturesPreview";
 import "./landing.css";
 
 type LiftKey = "Bench" | "Squat" | "Deadlift";
@@ -14,14 +15,6 @@ const LIFT_DATA: Record<LiftKey, number[]> = {
   Squat: [90, 92.5, 95, 95, 100, 102.5, 105, 107.5, 110, 115, 117.5, 120],
   Deadlift: [110, 115, 115, 120, 125, 130, 130, 135, 140, 145, 150, 150],
 };
-
-const getPlateSpec = (theme: ThemeMode): Record<number, [number, number, string]> => ({
-  2.5: [12, 84, "#5b5b60"],
-  5: [16, 116, "#9a9aa0"],
-  10: [20, 160, "#f5f5f5"],
-  20: [26, 214, theme === "light" ? "#0f766e" : "#dba02a"],
-  25: [30, 246, theme === "light" ? "#d9402b" : "#f5b642"],
-});
 
 const ROUTINES: Record<RoutineKey, Record<string, [string, string][]>> = {
   "Push / Pull / Legs": {
@@ -141,8 +134,6 @@ const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(ma
 
 export function LandingPage({ fontClass }: { fontClass: string }) {
   const { theme, toggleTheme } = useTheme();
-  const themeRef = useRef<ThemeMode>(theme);
-  themeRef.current = theme;
   const rootRef = useRef<HTMLDivElement>(null);
   const pgRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
@@ -150,16 +141,12 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
   const tlRef = useRef<HTMLDivElement>(null);
   const psRef = useRef<HTMLDivElement>(null);
   const phRef = useRef<HTMLDivElement>(null);
-  const bbwRef = useRef<HTMLDivElement>(null);
-  const bbsRef = useRef<HTMLDivElement>(null);
   const twRef = useRef<HTMLDivElement>(null);
   const twrRef = useRef<HTMLDivElement>(null);
   const rgwRef = useRef<HTMLDivElement>(null);
   const rgRef = useRef<HTMLDivElement>(null);
-  const statsRef = useRef<HTMLElement>(null);
   const lineRef = useRef<SVGPathElement>(null);
   const hmRef = useRef<HTMLDivElement>(null);
-  const cvRef = useRef<HTMLCanvasElement>(null);
 
   const [jsReady, setJsReady] = useState(false);
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
@@ -169,32 +156,19 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
     [82.5, 6],
   ]);
   const [checksOn, setChecksOn] = useState(0);
-  const [plates, setPlates] = useState<number[]>([25, 20, 10]);
-  const [barBump, setBarBump] = useState(false);
   const [lift, setLift] = useState<LiftKey>("Bench");
   const [hmCount, setHmCount] = useState(0);
   const [hmLit, setHmLit] = useState(0);
   const [twVisible, setTwVisible] = useState(false);
   const [routine, setRoutine] = useState<RoutineKey>("Push / Pull / Legs");
   const [day, setDay] = useState("Push");
-  const [floorCount, setFloorCount] = useState(0);
-  const [floorKg, setFloorKg] = useState(0);
-  const [isCoarse, setIsCoarse] = useState(false);
-  const [tiltEnabled, setTiltEnabled] = useState(false);
 
   const gyroRef = useRef({ x: 0, y: 0 });
   const permRef = useRef<(() => Promise<void>) | null>(null);
-  const physicsActionsRef = useRef<{
-    spawn: (x?: number) => void;
-    rain: (n: number) => void;
-    shake: () => void;
-    clear: () => void;
-  } | null>(null);
 
   // Scroll progress, reveal-on-scroll, stat counters, and phone checkmarks
   useEffect(() => {
     setJsReady(true);
-    setIsCoarse(window.matchMedia("(pointer:coarse)").matches);
     const rm = window.matchMedia("(prefers-reduced-motion:reduce)").matches;
 
     const onScroll = () => {
@@ -237,28 +211,6 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
 
     const timers: number[] = [];
     const cleanups: (() => void)[] = [];
-
-    cleanups.push(
-      once(statsRef.current, () => {
-        if (!statsRef.current) return;
-        const els = Array.from(statsRef.current.querySelectorAll<HTMLElement>("[data-n]"));
-        els.forEach((el) => {
-          const target = Number(el.dataset.n || 0);
-          const decimals = Number(el.dataset.d || 0);
-          const prefix = el.dataset.pre || "";
-          let start: number | null = null;
-          const step = (ts: number) => {
-            start = start ?? ts;
-            const p = rm ? 1 : Math.min(1, (ts - start) / 1800);
-            const v = target * (1 - Math.pow(1 - p, 4));
-            el.textContent =
-              prefix + v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-            if (p < 1) requestAnimationFrame(step);
-          };
-          requestAnimationFrame(step);
-        });
-      }),
-    );
 
     cleanups.push(
       once(psRef.current, () => {
@@ -339,7 +291,6 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
         const devOrient = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
         const devMotion = window.DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> };
         await Promise.all([devOrient?.requestPermission?.(), devMotion?.requestPermission?.()]);
-        setTiltEnabled(true);
       } catch {
         // Ignore permission denial
       }
@@ -437,13 +388,6 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
       { my: 34, mx: 22, gy: 20, gx: 12 },
     );
     bind3d(
-      bbwRef.current,
-      (y) => {
-        bbsRef.current?.style.setProperty("--by", `${y}deg`);
-      },
-      { my: 30, gy: 18 },
-    );
-    bind3d(
       twRef.current,
       (y, x) => {
         twrRef.current?.style.setProperty("--ty", `${y - 25}deg`);
@@ -475,346 +419,6 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
       cancelAnimationFrame(raf);
       window.removeEventListener("deviceorientation", onOrientation);
       unbinds.forEach((u) => u());
-    };
-  }, []);
-
-  // Plate-drop 2D physics canvas
-  useEffect(() => {
-    const cv = cvRef.current;
-    if (!cv) return;
-    const cx = cv.getContext("2d");
-    if (!cx) return;
-
-    const rm = window.matchMedia("(prefers-reduced-motion:reduce)").matches;
-    const PR: Record<number, number> = { 2.5: 19, 5: 24, 10: 30, 20: 38, 25: 45 };
-    const PW = [2.5, 5, 5, 10, 10, 20, 25];
-
-    type Body = { x: number; y: number; vx: number; vy: number; r: number; a: number; va: number; w: number; c: string; tx: number; ty: number };
-    const bodies: Body[] = [];
-    let W = 0;
-    let H = 0;
-    let running = false;
-    let hold: Body | null = null;
-    let down: { x: number; y: number; moved: boolean } | null = null;
-    let autoRain = false;
-    let last = 0;
-    let lastKg = -1;
-    let lastCount = -1;
-    let lastShake = 0;
-    let raf = 0;
-    const rainTimers: number[] = [];
-
-    const resize = () => {
-      const d = Math.min(2, window.devicePixelRatio || 1);
-      const r = cv.getBoundingClientRect();
-      if (!r.width) return;
-      W = r.width;
-      H = r.height;
-      cv.width = W * d;
-      cv.height = H * d;
-      cx.setTransform(d, 0, 0, d, 0, 0);
-      for (const b of bodies) {
-        b.x = clamp(b.x, b.r, W - b.r);
-        b.y = Math.min(b.y, H - b.r);
-      }
-    };
-
-    const spawn = (x?: number, w?: number) => {
-      const weight = w ?? PW[(Math.random() * PW.length) | 0];
-      if (bodies.length >= 40) bodies.shift();
-      const r = PR[weight] * (W < 520 ? 0.78 : 1);
-      const px = x ?? W * (0.2 + Math.random() * 0.6);
-      const spec = getPlateSpec(themeRef.current);
-      bodies.push({
-        x: clamp(px, r, Math.max(r, W - r)),
-        y: -r,
-        vx: (Math.random() - 0.5) * 160,
-        vy: 0,
-        r,
-        a: Math.random() * 6.3,
-        va: (Math.random() - 0.5) * 8,
-        w: weight,
-        c: spec[weight][2],
-        tx: px,
-        ty: -r,
-      });
-    };
-
-    const rain = (n: number) => {
-      for (let i = 0; i < n; i++) {
-        rainTimers.push(window.setTimeout(() => spawn(Math.random() * W), i * 140));
-      }
-    };
-
-    const shake = () => {
-      for (const b of bodies) {
-        b.vy -= 700 + Math.random() * 500;
-        b.vx += (Math.random() - 0.5) * 700;
-        b.va += (Math.random() - 0.5) * 10;
-      }
-    };
-
-    const clear = () => {
-      bodies.length = 0;
-      hold = null;
-      lastKg = -1;
-      lastCount = -1;
-      setFloorKg(0);
-      setFloorCount(0);
-    };
-
-    physicsActionsRef.current = { spawn, rain, shake, clear };
-
-    const hit = (x: number, y: number) => {
-      for (let i = bodies.length - 1; i >= 0; i--) {
-        if (Math.hypot(bodies[i].x - x, bodies[i].y - y) < bodies[i].r) return bodies[i];
-      }
-      return null;
-    };
-
-    const step = (dt: number) => {
-      const gx = gyroRef.current.x * 0.9;
-      for (const a of bodies) {
-        if (a === hold) {
-          a.vx = (a.tx - a.x) * 22;
-          a.vy = (a.ty - a.y) * 22;
-        } else {
-          a.vx += gx * 1500 * dt;
-          a.vy += 1500 * dt;
-          a.vx *= 0.999;
-        }
-        a.x += a.vx * dt;
-        a.y += a.vy * dt;
-        a.a += a.va * dt;
-        if (a.y > H - a.r) {
-          a.y = H - a.r;
-          if (a.vy > 0) a.vy *= -0.35;
-          a.vx *= 0.98;
-          a.va += (a.vx / a.r - a.va) * 0.15;
-        }
-        if (a.x < a.r) {
-          a.x = a.r;
-          a.vx = Math.abs(a.vx) * 0.5;
-        }
-        if (a.x > W - a.r) {
-          a.x = W - a.r;
-          a.vx = -Math.abs(a.vx) * 0.5;
-        }
-      }
-
-      const n = bodies.length;
-      for (let it = 0; it < 3; it++) {
-        for (let i = 0; i < n; i++) {
-          for (let j = i + 1; j < n; j++) {
-            const a = bodies[i];
-            const b = bodies[j];
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
-            const d = Math.hypot(dx, dy);
-            const m = a.r + b.r;
-            if (d < m && d > 0.01) {
-              const nx = dx / d;
-              const ny = dy / d;
-              const ma = a.r * a.r;
-              const mb = b.r * b.r;
-              const tot = ma + mb;
-              const overlap = m - d;
-              a.x -= (nx * overlap * mb) / tot;
-              a.y -= (ny * overlap * mb) / tot;
-              b.x += (nx * overlap * ma) / tot;
-              b.y += (ny * overlap * ma) / tot;
-              const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-              if (rv < 0) {
-                const q = (-1.3 * rv) / (1 / ma + 1 / mb);
-                a.vx -= (q * nx) / ma;
-                a.vy -= (q * ny) / ma;
-                b.vx += (q * nx) / mb;
-                b.vy += (q * ny) / mb;
-                const tv = -(b.vx - a.vx) * ny + (b.vy - a.vy) * nx;
-                a.va += tv * 0.004;
-                b.va += tv * 0.004;
-              }
-            }
-          }
-        }
-      }
-    };
-
-    const draw = () => {
-      const isLight = themeRef.current === "light";
-      const spec = getPlateSpec(themeRef.current);
-      cx.clearRect(0, 0, W, H);
-      const grad = cx.createLinearGradient(0, H - 30, 0, H);
-      grad.addColorStop(0, isLight ? "rgba(217,64,43,0)" : "rgba(245,182,66,0)");
-      grad.addColorStop(1, isLight ? "rgba(217,64,43,.14)" : "rgba(245,182,66,.14)");
-      cx.fillStyle = grad;
-      cx.fillRect(0, H - 30, W, 30);
-
-      for (const b of bodies) {
-        const r = b.r;
-        const fillColor = spec[b.w]?.[2] ?? b.c;
-        const s = 1 - Math.min(0.75, Math.max(0, H - b.y - r) / H);
-        cx.fillStyle = `rgba(0,0,0,${0.4 * s})`;
-        cx.beginPath();
-        cx.ellipse(b.x, H - 5, r * s, r * 0.14 * s, 0, 0, 6.3);
-        cx.fill();
-
-        cx.save();
-        cx.translate(b.x, b.y);
-        cx.fillStyle = "rgba(0,0,0,.55)";
-        cx.beginPath();
-        cx.arc(4, 5, r, 0, 6.3);
-        cx.fill();
-
-        cx.fillStyle = fillColor;
-        cx.beginPath();
-        cx.arc(0, 0, r, 0, 6.3);
-        cx.fill();
-
-        const rg = cx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.05, 0, 0, r);
-        rg.addColorStop(0, "rgba(255,255,255,.5)");
-        rg.addColorStop(0.5, "rgba(255,255,255,0)");
-        rg.addColorStop(1, "rgba(0,0,0,.45)");
-        cx.fillStyle = rg;
-        cx.fill();
-
-        cx.strokeStyle = "rgba(0,0,0,.35)";
-        cx.lineWidth = 2;
-        cx.beginPath();
-        cx.arc(0, 0, r - 3, 0, 6.3);
-        cx.stroke();
-        cx.beginPath();
-        cx.arc(0, 0, r * 0.6, 0, 6.3);
-        cx.stroke();
-
-        cx.rotate(b.a);
-        cx.fillStyle = isLight ? "rgba(31,26,23,.85)" : "rgba(12,12,13,.85)";
-        cx.font = isLight
-          ? `800 ${(r * 0.46) | 0}px 'Big Shoulders Display',Impact,sans-serif`
-          : `800 ${(r * 0.46) | 0}px 'Barlow Condensed',Impact,sans-serif`;
-        cx.textAlign = "center";
-        cx.textBaseline = "middle";
-        for (let k = 0; k < 4; k++) {
-          cx.fillText(String(b.w), 0, -r * 0.78);
-          cx.rotate(1.5708);
-        }
-        cx.fillStyle = isLight ? "#1f1a17" : "#0c0c0d";
-        cx.beginPath();
-        cx.arc(0, 0, r * 0.14, 0, 6.3);
-        cx.fill();
-        cx.restore();
-      }
-    };
-
-    const loop = (t: number) => {
-      if (!running) return;
-      const dt = Math.min(0.034, (t - last) / 1000 || 0.016);
-      last = t;
-      step(dt / 2);
-      step(dt / 2);
-      draw();
-      const totalKg = bodies.reduce((sum, b) => sum + b.w, 0);
-      if (totalKg !== lastKg || bodies.length !== lastCount) {
-        lastKg = totalKg;
-        lastCount = bodies.length;
-        setFloorKg(totalKg);
-        setFloorCount(bodies.length);
-      }
-      raf = requestAnimationFrame(loop);
-    };
-
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          resize();
-          if (!running) {
-            running = true;
-            last = performance.now();
-            raf = requestAnimationFrame(loop);
-          }
-          if (!bodies.length && !rm && !autoRain) {
-            autoRain = true;
-            rain(7);
-          }
-        } else {
-          running = false;
-          cancelAnimationFrame(raf);
-        }
-      },
-      { threshold: 0.1 },
-    );
-    obs.observe(cv);
-
-    const pos = (e: PointerEvent): [number, number] => {
-      const r = cv.getBoundingClientRect();
-      return [e.clientX - r.left, e.clientY - r.top];
-    };
-    const onTouchStart = (e: TouchEvent) => {
-      const t = e.touches[0];
-      if (!t) return;
-      const r = cv.getBoundingClientRect();
-      if (hit(t.clientX - r.left, t.clientY - r.top)) e.preventDefault();
-    };
-    const onPointerDown = (e: PointerEvent) => {
-      const [x, y] = pos(e);
-      const h = hit(x, y);
-      down = { x, y, moved: false };
-      if (h) {
-        hold = h;
-        h.tx = x;
-        h.ty = y;
-      }
-    };
-    const onPointerMove = (e: PointerEvent) => {
-      if (!down) return;
-      const [x, y] = pos(e);
-      if (hold) {
-        hold.tx = x;
-        hold.ty = y;
-      }
-      if (Math.hypot(x - down.x, y - down.y) > 8) down.moved = true;
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (!down) return;
-      if (hold) {
-        hold.vx = clamp(hold.vx, -1800, 1800);
-        hold.vy = clamp(hold.vy, -1800, 1800);
-        hold = null;
-      } else if (!down.moved && e.type === "pointerup") {
-        spawn(down.x);
-      }
-      down = null;
-    };
-    const onMotion = (e: DeviceMotionEvent) => {
-      const a = e.accelerationIncludingGravity;
-      if (!a || !running) return;
-      const m = Math.abs(a.x || 0) + Math.abs(a.y || 0) + Math.abs(a.z || 0);
-      if (m > 40 && Date.now() - lastShake > 800) {
-        lastShake = Date.now();
-        shake();
-      }
-    };
-
-    window.addEventListener("resize", resize);
-    window.addEventListener("devicemotion", onMotion);
-    cv.addEventListener("touchstart", onTouchStart, { passive: false });
-    cv.addEventListener("pointerdown", onPointerDown);
-    cv.addEventListener("pointermove", onPointerMove);
-    cv.addEventListener("pointerup", onPointerUp);
-    cv.addEventListener("pointercancel", onPointerUp);
-
-    return () => {
-      running = false;
-      cancelAnimationFrame(raf);
-      obs.disconnect();
-      rainTimers.forEach((id) => window.clearTimeout(id));
-      window.removeEventListener("resize", resize);
-      window.removeEventListener("devicemotion", onMotion);
-      cv.removeEventListener("touchstart", onTouchStart);
-      cv.removeEventListener("pointerdown", onPointerDown);
-      cv.removeEventListener("pointermove", onPointerMove);
-      cv.removeEventListener("pointerup", onPointerUp);
-      cv.removeEventListener("pointercancel", onPointerUp);
     };
   }, []);
 
@@ -918,31 +522,6 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
     });
   };
 
-  const addPlate = (w: number) => {
-    setPlates((prev) => (prev.length >= 6 ? prev : [...prev, w]));
-    window.setTimeout(() => {
-      setBarBump(false);
-      requestAnimationFrame(() => setBarBump(true));
-    }, 420);
-  };
-
-  const plateSpec = getPlateSpec(theme);
-  const totalBarKg = 20 + 2 * plates.reduce((sum, w) => sum + w, 0);
-  const barMessage =
-    totalBarKg <= 20 ? (
-      "Empty bar. Load some plates."
-    ) : totalBarKg < 60 ? (
-      "Warm-up weight"
-    ) : totalBarKg < 100 ? (
-      "Working weight"
-    ) : totalBarKg < 140 ? (
-      "Heavy. Chalk up."
-    ) : (
-      <span className="inline-flex items-center gap-1.5">
-        New PR territory <Flame className="h-[18px] w-[18px] shrink-0" aria-hidden />
-      </span>
-    );
-
   const liftValues = LIFT_DATA[lift];
   const minLift = Math.min(...liftValues) - 5;
   const maxLift = Math.max(...liftValues) + 5;
@@ -966,8 +545,6 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
           </span>
           <div className="nl">
             <a href="#features">Features</a>
-            <a href="#load">Load the bar</a>
-            <a href="#drop">Drop plates</a>
             <a href="#how">How it works</a>
             <a href="#lib">Library</a>
             <a href="#routines">Routines</a>
@@ -1113,33 +690,6 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
             </div>
           </section>
 
-          <section className="stats rv" ref={statsRef} aria-label="Sample stats">
-            <div className="st">
-              <b className="D" data-n="12750">
-                12,750
-              </b>
-              <span className="D">KG volume this month</span>
-            </div>
-            <div className="st">
-              <b className="D" data-n="18">
-                18
-              </b>
-              <span className="D">Session streak</span>
-            </div>
-            <div className="st">
-              <b className="D" data-n="7">
-                7
-              </b>
-              <span className="D">New records</span>
-            </div>
-            <div className="st">
-              <b className="D" data-n="1.2" data-d="1" data-pre="−">
-                −1.2
-              </b>
-              <span className="D">KG body weight</span>
-            </div>
-          </section>
-
           <section className="sec show" id="features">
             <div className="rv">
               <div className="D eyb">Fast logging</div>
@@ -1197,102 +747,7 @@ export function LandingPage({ fontClass }: { fontClass: string }) {
             </div>
           </section>
 
-          <section className="sec" id="load">
-            <div className="rv">
-              <div className="D eyb">Try it</div>
-              <h2 className="D sh">
-                Load the <em>bar.</em>
-              </h2>
-              <p className="sub">Tap plates to load the barbell. Ironlog does this maths on every set you log, then charts it over time.</p>
-            </div>
-            <div className="bbw rv" ref={bbwRef}>
-              <div className={`bbs${barBump ? " bump" : ""}`} ref={bbsRef} aria-hidden="true">
-                <div className="shaft" />
-                <div className="pls l">
-                  {plates.map((w, i) => {
-                    const [pw, ph, bg] = plateSpec[w];
-                    return <i key={`${i}-${w}`} className="pl" title={`${w} kg`} style={{ width: `${pw}px`, height: `${ph}px`, background: bg }} />;
-                  })}
-                </div>
-                <div className="mid" />
-                <div className="pls">
-                  {plates.map((w, i) => {
-                    const [pw, ph, bg] = plateSpec[w];
-                    return <i key={`${i}-${w}`} className="pl" title={`${w} kg`} style={{ width: `${pw}px`, height: `${ph}px`, background: bg }} />;
-                  })}
-                </div>
-              </div>
-              <div className="rd">
-                <div>
-                  <div className="D tot">
-                    <span>{totalBarKg}</span> kg
-                  </div>
-                  <div id="msg" className={totalBarKg >= 140 ? "hot" : ""} aria-live="polite">
-                    {barMessage}
-                  </div>
-                </div>
-                <div className="pb" role="group" aria-label="Add plates">
-                  {[2.5, 5, 10, 20, 25].map((w) => (
-                    <button key={w} type="button" className={`b${w === 25 ? " p" : ""}`} onClick={() => addPlate(w)}>
-                      +{w}
-                    </button>
-                  ))}
-                  <button type="button" className="b" onClick={() => setPlates([])}>
-                    Reset
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="sec" id="drop">
-            <div className="rv">
-              <div className="D eyb">Play</div>
-              <h2 className="D sh">
-                Drop the <em>plates.</em>
-              </h2>
-              <p className="sub">
-                Tap the floor to drop a plate, grab one to throw it. On a phone, tilt to slide the pile and shake to launch it.
-              </p>
-            </div>
-            <div className="cvw rv">
-              <div className="cvh D">Tap · Drag · Tilt · Shake</div>
-              <canvas id="cv" ref={cvRef} aria-hidden="true" />
-            </div>
-            <div className="rd">
-              <div>
-                <div className="D tot">
-                  <span>{floorKg}</span> kg
-                </div>
-                <div className="pm">{floorCount ? `${floorCount} plates on the floor` : "Tap the floor to drop a plate"}</div>
-              </div>
-              <div className="pb">
-                <button className="b p" type="button" onClick={() => physicsActionsRef.current?.spawn()}>
-                  Drop plate
-                </button>
-                <button className="b" type="button" onClick={() => physicsActionsRef.current?.rain(10)}>
-                  Rain 10
-                </button>
-                <button className="b" type="button" onClick={() => physicsActionsRef.current?.shake()}>
-                  Shake
-                </button>
-                <button className="b" type="button" onClick={() => physicsActionsRef.current?.clear()}>
-                  Clear
-                </button>
-                {isCoarse && (
-                  <button className="b" type="button" onClick={() => permRef.current?.()}>
-                    {tiltEnabled ? (
-                      <>
-                        Tilt on <Check className="h-4 w-4" aria-hidden />
-                      </>
-                    ) : (
-                      "Enable tilt"
-                    )}
-                  </button>
-                )}
-              </div>
-            </div>
-          </section>
+          <AppFeaturesPreview />
 
           <section className="sec" id="how">
             <div className="rv">
