@@ -133,10 +133,6 @@ body {
 :root[data-theme="light"] .text-zinc-300 {
   color: var(--muted) !important;
 }
-:root[data-theme="light"] .text-zinc-100,
-:root[data-theme="light"] .hover\:text-zinc-100:hover {
-  color: var(--fg) !important;
-}
 :root[data-theme="light"] .text-red-300 {
   color: #dc2626 !important;
 }
@@ -306,8 +302,6 @@ body {
 .il-app-root .text-zinc-500 {
   color: var(--text-muted) !important;
 }
-.il-app-root .text-zinc-100,
-.il-app-root .text-zinc-200,
 .il-app-root .text-zinc-300 {
   color: var(--text-primary) !important;
 }
@@ -536,10 +530,11 @@ body {
   justify-content: center;
   gap: 4px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   transition: color 0.15s ease;
   text-decoration: none;
+  white-space: nowrap;
 }
 .il-bottom-nav-item.active {
   color: var(--accent);

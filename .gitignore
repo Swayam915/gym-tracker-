@@ -36,3 +36,7 @@ coverage/
 
 # TypeScript
 *.tsbuildinfo
+
+# Local wireframes
+/IronlogWireframe.html
+/LandingPageWireframe.html

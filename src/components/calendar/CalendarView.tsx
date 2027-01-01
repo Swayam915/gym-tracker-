@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, List, Moon, Plus } from "lucide-react";
+import { splitCsv } from "@/lib/constants";
 import { fmtDate } from "@/lib/dates";
 
 export interface CalendarWorkoutItem {
@@ -282,7 +283,7 @@ export function CalendarView({
               <div key={wk.id} className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-base font-bold">
-                    {wk.name || wk.muscleGroups.split(",").filter(Boolean).join(", ") || "Workout"}
+                    {wk.name || splitCsv(wk.muscleGroups).join(", ") || "Workout"}
                     {wk.durationMin ? ` · ${wk.durationMin} min` : ""}
                   </div>
                   <Link href={`/workouts/${wk.id}`} className="btn btn-secondary btn-sm">

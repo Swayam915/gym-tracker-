@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Calendar, ClipboardList, Dumbbell, LayoutDashboard, Sparkles } from "lucide-react";
+import { Calendar, ClipboardList, Dumbbell, LayoutDashboard, PlayCircle, Sparkles } from "lucide-react";
 
 const ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/routines", label: "Plans", icon: ClipboardList },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/ai-coach", label: "AI Coach", icon: Sparkles },
+  { href: "/correct-form", label: "Correct Form", icon: PlayCircle },
 ] as const;
 
 function useActive() {
